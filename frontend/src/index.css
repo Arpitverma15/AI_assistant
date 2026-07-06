@@ -1,32 +1,152 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-page: #F9F8F6;
+  --bg-sidebar: #F2F0EC;
+  --border: #DDD9D3;
+  --text-primary: #1C1B1A;
+  --text-muted: #8A8480;
+  --text-secondary: #5C5854;
+  --active: #1C1B1A;
+  --active-hover: #3A3835;
+  --success: #5C9E6A;
+  --danger: #B3413B;
+  --danger-bg: #FBEAE8;
+  --row-divider: #EEEAE7;
+  --hover-bg: #E8E4DF;
+
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
 
 * {
   box-sizing: border-box;
 }
 
-body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
-  min-height: 100vh;
+html, body, #root {
+  height: 100%;
 }
 
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-serif {
+  font-family: var(--font-serif);
+  margin: 0;
+}
+
+p, span, div, button, input, label {
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+
+a {
+  color: inherit;
+}
+
+input {
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--active);
+  color: var(--bg-page);
+}
+
+/* Underline input style, shared across auth forms */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.field input {
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  padding: 10px 2px;
+  font-size: 15px;
+  color: var(--text-primary);
+  border-radius: 0;
+  outline: none;
+  transition: border-color 120ms ease;
+}
+
+.field input:focus {
+  border-bottom: 1px solid var(--text-primary);
+}
+
+.field input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Buttons */
+.btn-primary {
+  background: var(--active);
+  color: var(--bg-page);
+  border: none;
+  border-radius: 2px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 120ms ease;
+}
+
+.btn-primary:hover {
+  background: var(--active-hover);
+}
+
+.btn-primary:disabled {
+  background: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.btn-secondary:hover {
+  background: var(--hover-bg);
+  border-color: var(--text-muted);
+}
+
+/* Scrollbar - subtle */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--border);
+  border-radius: 2px;
 }
 
-@keyframes flip-in {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(180deg); }
+::-webkit-scrollbar-track {
+  background: transparent;
 }

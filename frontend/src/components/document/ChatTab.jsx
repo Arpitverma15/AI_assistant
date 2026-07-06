@@ -1,138 +1,225 @@
-import { useEffect, useRef, useState } from "react";
-import { askQuestion } from "../../services/api";
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDown, Send } from 'lucide-react'
+import { sendDocMessage } from '../../api'
 
-export default function ChatTab({ doc, setDoc }) {
-  const [messages, setMessages] = useState(doc.chatHistory || []);
-  const [input, setInput] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const endRef = useRef(null);
+export default function ChatTab({ docId, initialHistory = [], onHistoryChange }) {
+  const [messages, setMessages] = useState(initialHistory)
+  const [answerMode, setAnswerMode] = useState('document') // 'document' | 'document_internet'
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [showScrollBtn, setShowScrollBtn] = useState(false)
+
+  const scrollRef = useRef(null)
+  const textareaRef = useRef(null)
+
+  // Reset local thread when switching documents
+  useEffect(() => {
+    setMessages(initialHistory)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docId])
+
+  const scrollToBottom = () => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+  }
 
   useEffect(() => {
-    setMessages(doc.chatHistory || []);
-  }, [doc._id]);
+    scrollToBottom()
+  }, [messages, sending])
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+  const handleScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    setShowScrollBtn(!atBottom)
+  }
 
   const handleSend = async () => {
-    const question = input.trim();
-    if (!question || loading) return;
-
-    setError("");
-    setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
-    setLoading(true);
-
+    const text = input.trim()
+    if (!text || sending) return
+    setInput('')
+    if (textareaRef.current) textareaRef.current.style.height = 'auto'
+    setMessages((prev) => [...prev, { role: 'user', content: text }])
+    setSending(true)
     try {
-      const data = await askQuestion(doc._id, question);
-      setMessages(data.chatHistory);
-      setDoc((prev) => ({ ...prev, chatHistory: data.chatHistory }));
-    } catch (err) {
-      setError(err.message);
-      setMessages((prev) => prev.slice(0, -1));
-      setInput(question);
+      const res = await sendDocMessage(docId, text, answerMode)
+      const updatedHistory = res.data?.chatHistory || []
+      setMessages(updatedHistory)
+      onHistoryChange?.(updatedHistory)
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: 'Something went wrong answering that. Try again.' },
+      ])
     } finally {
-      setLoading(false);
+      setSending(false)
     }
-  };
+  }
 
   const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSend()
     }
-  };
+  }
+
+  const autoResize = (e) => {
+    setInput(e.target.value)
+    e.target.style.height = 'auto'
+    e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`
+  }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl flex flex-col" style={{ height: "75vh" }}>
-      <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
-        {messages.length === 0 && (
-          <div className="flex-1 flex flex-col items-center justify-center text-center text-slate-400 px-6">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center mb-3">
-              <ChatIcon className="w-6 h-6 text-emerald-500" />
-            </div>
-            <p className="text-sm font-medium text-slate-600">Ask anything about this document</p>
-            <p className="text-xs text-slate-400 mt-1">
-              The AI will answer strictly based on the content of the PDF.
-            </p>
-          </div>
-        )}
-
-        {messages.map((m, i) => (
-          <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-            <div
-              className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
-                m.role === "user"
-                  ? "bg-emerald-500 text-white rounded-br-sm"
-                  : "bg-slate-100 text-slate-800 rounded-bl-sm"
-              }`}
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      {/* Answer source toggle */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Answer source</span>
+        <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 2, overflow: 'hidden' }}>
+          {[
+            { key: 'document', label: 'Document' },
+            { key: 'document_internet', label: 'Document + internet' },
+          ].map((m) => (
+            <button
+              key={m.key}
+              onClick={() => setAnswerMode(m.key)}
+              style={{
+                padding: '6px 14px',
+                fontSize: 13,
+                fontWeight: 600,
+                border: 'none',
+                background: answerMode === m.key ? 'var(--active)' : 'transparent',
+                color: answerMode === m.key ? 'var(--bg-page)' : 'var(--text-secondary)',
+              }}
             >
-              {m.content}
-            </div>
-          </div>
-        ))}
-
-        {loading && (
-          <div className="flex justify-start">
-            <div className="bg-slate-100 text-slate-400 rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm flex items-center gap-1.5">
-              <Dot /> <Dot delay="150ms" /> <Dot delay="300ms" />
-            </div>
-          </div>
-        )}
-
-        <div ref={endRef} />
+              {m.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {error && (
-        <div className="px-4 pb-2">
-          <p className="text-xs text-red-500">{error}</p>
-        </div>
-      )}
+      {/* Messages */}
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          position: 'relative',
+          border: '1px solid var(--border)',
+          borderRadius: 3,
+          padding: 20,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 14,
+          minHeight: 320,
+        }}
+      >
+        {messages.length === 0 && (
+          <div style={{ margin: 'auto', color: 'var(--text-muted)', fontSize: 14 }}>
+            Ask a question about this document
+          </div>
+        )}
+        {messages.map((m, i) => {
+          const isUser = m.role === 'user'
+          return (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: isUser ? 'flex-end' : 'flex-start' }}>
+              {!isUser && (
+                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 4 }}>
+                  RANKUP AI
+                </span>
+              )}
+              <div
+                style={{
+                  maxWidth: '75%',
+                  padding: '10px 14px',
+                  fontSize: 14,
+                  lineHeight: 1.5,
+                  background: isUser ? 'var(--active)' : 'var(--bg-sidebar)',
+                  color: isUser ? 'var(--bg-page)' : 'var(--text-primary)',
+                  borderRadius: isUser ? '8px 8px 2px 8px' : '8px 8px 8px 2px',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {m.content}
+              </div>
+            </div>
+          )
+        })}
+        {sending && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 4 }}>
+              RANKUP AI
+            </span>
+            <div
+              style={{
+                padding: '10px 14px',
+                fontSize: 14,
+                background: 'var(--bg-sidebar)',
+                color: 'var(--text-muted)',
+                borderRadius: '8px 8px 8px 2px',
+              }}
+            >
+              Thinking…
+            </div>
+          </div>
+        )}
 
-      <div className="border-t border-slate-100 p-3 flex items-end gap-2">
+        {showScrollBtn && (
+          <button
+            onClick={scrollToBottom}
+            style={{
+              position: 'sticky',
+              bottom: 8,
+              left: '100%',
+              marginLeft: 'auto',
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              background: 'var(--active)',
+              border: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 1px 4px rgba(0,0,0,0.2)',
+            }}
+          >
+            <ArrowDown size={16} color="var(--bg-page)" />
+          </button>
+        )}
+      </div>
+
+      {/* Input row */}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', marginTop: 14 }}>
         <textarea
+          ref={textareaRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={autoResize}
           onKeyDown={handleKeyDown}
-          placeholder="Ask a question about this document..."
+          placeholder="Ask a question…"
           rows={1}
-          className="flex-1 resize-none border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-emerald-400 max-h-32"
+          style={{
+            flex: 1,
+            resize: 'none',
+            border: 'none',
+            borderBottom: '1px solid var(--border)',
+            background: 'transparent',
+            padding: '10px 2px',
+            fontSize: 14,
+            fontFamily: 'inherit',
+            color: 'var(--text-primary)',
+            outline: 'none',
+            maxHeight: 160,
+          }}
         />
         <button
           onClick={handleSend}
-          disabled={!input.trim() || loading}
-          className="flex-shrink-0 w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors"
+          disabled={!input.trim() || sending}
+          className="btn-primary"
+          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 16px' }}
         >
-          <SendIcon className="w-4.5 h-4.5" />
+          <Send size={14} />
+          Send
         </button>
       </div>
     </div>
-  );
-}
-
-function Dot({ delay = "0ms" }) {
-  return (
-    <span
-      className="w-1.5 h-1.5 rounded-full bg-slate-400 animate-bounce"
-      style={{ animationDelay: delay }}
-    />
-  );
-}
-
-function ChatIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
-    </svg>
-  );
-}
-
-function SendIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-    </svg>
-  );
+  )
 }

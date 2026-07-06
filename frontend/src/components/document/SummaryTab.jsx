@@ -1,112 +1,92 @@
-import { useEffect, useState } from "react";
-import { getSummary } from "../../services/api";
+import { useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+import { getSummary } from '../../api'
 
-export default function SummaryTab({ doc, setDoc }) {
-  const [summary, setSummary] = useState(doc.summary?.generated ? doc.summary : null);
-  const [loading, setLoading] = useState(!doc.summary?.generated);
-  const [regenerating, setRegenerating] = useState(false);
-  const [error, setError] = useState("");
-  const [view, setView] = useState("quick");
+export default function SummaryTab({ docId }) {
+  const [summary, setSummary] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [regenerating, setRegenerating] = useState(false)
 
   useEffect(() => {
-    if (doc.summary?.generated) {
-      setSummary(doc.summary);
-      setLoading(false);
-      return;
-    }
-    load(false);
-  }, [doc._id]);
+    setLoading(true)
+    getSummary(docId)
+      .then((res) => setSummary(res.data?.summary || null))
+      .catch(() => setSummary(null))
+      .finally(() => setLoading(false))
+  }, [docId])
 
-  const load = async (regenerate) => {
-    setError("");
-    if (regenerate) setRegenerating(true);
-    else setLoading(true);
+  const handleRegenerate = async () => {
+    setRegenerating(true)
     try {
-      const data = await getSummary(doc._id, regenerate);
-      setSummary(data.summary);
-      setDoc((prev) => ({ ...prev, summary: data.summary }));
-    } catch (err) {
-      setError(err.message);
+      const res = await getSummary(docId, true)
+      setSummary(res.data?.summary || null)
+    } catch {
+      // no-op
     } finally {
-      setLoading(false);
-      setRegenerating(false);
+      setRegenerating(false)
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-10 flex flex-col items-center justify-center text-center">
-        <Spinner />
-        <p className="text-sm text-slate-400 mt-3">Generating summary from document...</p>
-      </div>
-    );
   }
 
-  if (error && !summary) {
-    return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-        <p className="text-sm text-red-500 mb-3">{error}</p>
-        <button
-          onClick={() => load(false)}
-          className="text-sm text-emerald-600 font-medium hover:underline"
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
+  const busy = loading || regenerating
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
-        <div className="inline-flex bg-slate-50 rounded-xl p-1">
-          <button
-            onClick={() => setView("quick")}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              view === "quick" ? "bg-white text-emerald-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            Quick Overview
-          </button>
-          <button
-            onClick={() => setView("detailed")}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              view === "detailed" ? "bg-white text-emerald-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            Detailed Summary
-          </button>
-        </div>
-
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 20 }}>
         <button
-          onClick={() => load(true)}
-          disabled={regenerating}
-          className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-emerald-600 border border-slate-200 hover:border-emerald-300 rounded-xl px-3 py-1.5 transition-colors disabled:opacity-50"
+          className="btn-secondary"
+          onClick={handleRegenerate}
+          disabled={busy}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
         >
-          <RefreshIcon className={`w-4 h-4 ${regenerating ? "animate-spin" : ""}`} />
-          {regenerating ? "Regenerating..." : "Regenerate"}
+          <RefreshCw size={14} />
+          {regenerating ? 'Regenerating…' : 'Regenerate'}
         </button>
       </div>
 
-      {error && <p className="text-sm text-red-500 mb-3">{error}</p>}
+      <div style={{ border: '1px solid var(--border)', borderRadius: 3, padding: 28, minHeight: 240 }}>
+        {busy && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                style={{
+                  height: 14,
+                  width: i === 4 ? '60%' : '100%',
+                  background: 'var(--row-divider)',
+                  borderRadius: 2,
+                }}
+              />
+            ))}
+          </div>
+        )}
 
-      <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed whitespace-pre-wrap">
-        {view === "quick" ? summary?.quick : summary?.detailed}
+        {!busy && summary?.generated && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
+            <div>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700, marginBottom: 10 }}>
+                Quick summary
+              </div>
+              <p className="font-serif" style={{ fontSize: 16, lineHeight: 1.85, whiteSpace: 'pre-wrap' }}>
+                {summary.quick}
+              </p>
+            </div>
+            <div>
+              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 700, marginBottom: 10 }}>
+                Detailed summary
+              </div>
+              <p className="font-serif" style={{ fontSize: 16, lineHeight: 1.85, whiteSpace: 'pre-wrap' }}>
+                {summary.detailed}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {!busy && !summary?.generated && (
+          <div style={{ color: 'var(--text-muted)', fontSize: 14, textAlign: 'center', padding: '40px 0' }}>
+            No summary yet.
+          </div>
+        )}
       </div>
     </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <div className="w-8 h-8 border-3 border-slate-200 border-t-emerald-500 rounded-full animate-spin" />
-  );
-}
-
-function RefreshIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-    </svg>
-  );
+  )
 }

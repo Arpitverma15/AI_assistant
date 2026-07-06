@@ -1,239 +1,438 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import TopBar from "../components/TopBar";
-import UploadModal from "../components/UploadModal";
-import { listDocuments, renameDocument, deleteDocument } from "../services/api";
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Folder, FileText, Eye, Trash2, X, Upload } from 'lucide-react'
+import PageShell from '../components/shared/PageShell.jsx'
+import UploadModal from '../components/shared/UploadModal.jsx'
+import { getFolders, createFolder, deleteFolder, getDocs, deleteDoc, getDoc } from '../api'
+
+function formatDate(ts) {
+  if (!ts) return ''
+  return new Date(ts).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function joinPath(parentPath, name) {
+  const base = parentPath === '/' ? '' : parentPath
+  return `${base}/${name}`
+}
+
+function crumbsFor(path) {
+  const parts = path.split('/').filter(Boolean)
+  const crumbs = [{ label: 'All documents', path: '/' }]
+  let cursor = ''
+  for (const part of parts) {
+    cursor += `/${part}`
+    crumbs.push({ label: part, path: cursor })
+  }
+  return crumbs
+}
 
 export default function DocumentsPage() {
-  const [documents, setDocuments] = useState([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [showUpload, setShowUpload] = useState(false);
-  const [renamingId, setRenamingId] = useState(null);
-  const [renameValue, setRenameValue] = useState("");
-  const navigate = useNavigate();
+  const navigate = useNavigate()
+  const [currentPath, setCurrentPath] = useState('/')
+  const [folders, setFolders] = useState([])
+  const [newFolderName, setNewFolderName] = useState('')
+  const [creatingFolder, setCreatingFolder] = useState(false)
 
-  const sentinelRef = useRef(null);
+  const [docs, setDocs] = useState([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(true)
+  const [loadingDocs, setLoadingDocs] = useState(false)
 
-  const loadPage = useCallback(async (pageToLoad) => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await listDocuments(pageToLoad, 10);
-      setDocuments((prev) => (pageToLoad === 1 ? data.documents : [...prev, ...data.documents]));
-      setHasMore(data.hasMore);
-      setPage(pageToLoad);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [showUpload, setShowUpload] = useState(false)
+  const [previewDoc, setPreviewDoc] = useState(null)
+  const [previewSrc, setPreviewSrc] = useState(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+
+  const sentinelRef = useRef(null)
+
+  const loadFolders = useCallback((path) => {
+    getFolders(path)
+      .then((res) => setFolders(res.data?.folders || []))
+      .catch(() => setFolders([]))
+  }, [])
 
   useEffect(() => {
-    loadPage(1);
-  }, [loadPage]);
+    loadFolders(currentPath)
+  }, [currentPath, loadFolders])
+
+  const loadDocs = useCallback((pageNum, folderPath, replace) => {
+    setLoadingDocs(true)
+    getDocs({ page: pageNum, limit: 20, folderPath })
+      .then((res) => {
+        const results = res.data?.documents || []
+        setDocs((prev) => (replace ? results : [...prev, ...results]))
+        setHasMore(Boolean(res.data?.hasMore))
+      })
+      .catch(() => {
+        if (replace) setDocs([])
+        setHasMore(false)
+      })
+      .finally(() => setLoadingDocs(false))
+  }, [])
 
   useEffect(() => {
-    if (!sentinelRef.current) return;
+    setPage(1)
+    loadDocs(1, currentPath, true)
+  }, [currentPath, loadDocs])
+
+  // Infinite scroll
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el) return
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
-          loadPage(page + 1);
+        if (entries[0].isIntersecting && hasMore && !loadingDocs) {
+          setPage((p) => {
+            const next = p + 1
+            loadDocs(next, currentPath, false)
+            return next
+          })
         }
       },
-      { rootMargin: "200px" }
-    );
-    observer.observe(sentinelRef.current);
-    return () => observer.disconnect();
-  }, [hasMore, loading, page, loadPage]);
+      { threshold: 0.1 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasMore, loadingDocs, currentPath, loadDocs])
 
-  const handleUploaded = (doc) => {
-    setShowUpload(false);
-    navigate(`/documents/${doc._id}`);
-  };
-
-  const startRename = (doc, e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    setRenamingId(doc._id);
-    setRenameValue(doc.name);
-  };
-
-  const submitRename = async (id) => {
-    const name = renameValue.trim();
-    setRenamingId(null);
-    if (!name) return;
+  const handleCreateFolder = async () => {
+    const name = newFolderName.trim()
+    if (!name) return
+    setCreatingFolder(true)
     try {
-      const data = await renameDocument(id, name);
-      setDocuments((prev) => prev.map((d) => (d._id === id ? { ...d, name: data.document.name } : d)));
-    } catch (err) {
-      setError(err.message);
+      await createFolder(joinPath(currentPath, name))
+      setNewFolderName('')
+      loadFolders(currentPath)
+    } catch {
+      // no-op, keep it simple in UI
+    } finally {
+      setCreatingFolder(false)
     }
-  };
+  }
 
-  const handleDelete = async (id, e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    if (!confirm("Delete this document and all its flashcards, quizzes, and chat history?")) return;
+  const handleDeleteFolder = async (path, e) => {
+    e.stopPropagation()
     try {
-      await deleteDocument(id);
-      setDocuments((prev) => prev.filter((d) => d._id !== id));
-    } catch (err) {
-      setError(err.message);
+      await deleteFolder(path)
+      loadFolders(currentPath)
+    } catch {
+      // no-op
     }
-  };
+  }
+
+  const handleDeleteDoc = async (id) => {
+    try {
+      await deleteDoc(id)
+      setDocs((prev) => prev.filter((d) => d._id !== id))
+    } catch {
+      // no-op
+    }
+  }
+
+  const openPreview = async (doc) => {
+    setPreviewDoc(doc)
+    setPreviewLoading(true)
+    setPreviewSrc(null)
+    try {
+      const res = await getDoc(doc._id)
+      const full = res.data?.document
+      if (full?.pdfBase64) {
+        setPreviewSrc(`data:${full.mimeType || 'application/pdf'};base64,${full.pdfBase64}`)
+      }
+    } catch {
+      setPreviewSrc(null)
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
+
+  const closePreview = () => {
+    setPreviewDoc(null)
+    setPreviewSrc(null)
+  }
 
   return (
-    <div>
-      <TopBar />
-      <div className="px-8 pb-10">
-        <div className="flex items-center justify-between mb-1">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">My Documents</h1>
-            <p className="text-slate-500">Manage and organize your learning materials</p>
-          </div>
-          <button
-            onClick={() => setShowUpload(true)}
-            className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-sm rounded-xl px-4 py-2.5 transition-colors"
-          >
-            <PlusIcon className="w-4 h-4" />
-            Upload Document
-          </button>
-        </div>
-
-        {error && (
-          <div className="mt-4 bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-3">
-            {error}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mt-6">
-          {documents.map((doc) => (
-            <Link
-              key={doc._id}
-              to={`/documents/${doc._id}`}
-              className="block bg-white border border-slate-200 rounded-2xl p-5 hover:border-emerald-300 hover:shadow-sm transition-all group"
+    <PageShell title="Documents" subtitle="Your uploaded PDFs, organized by folder">
+      {/* Action bar */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          gap: 24,
+          flexWrap: 'wrap',
+          marginBottom: 24,
+        }}
+      >
+        <div className="field" style={{ minWidth: 220 }}>
+          <label htmlFor="new-folder">New folder</label>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+            <input
+              id="new-folder"
+              placeholder="Folder name"
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleCreateFolder()}
+              style={{ flex: 1 }}
+            />
+            <button
+              className="btn-secondary"
+              onClick={handleCreateFolder}
+              disabled={creatingFolder || !newFolderName.trim()}
             >
-              <div className="flex items-start justify-between mb-3">
-                <div className="w-11 h-11 rounded-xl bg-emerald-500 flex items-center justify-center text-white">
-                  <DocIcon className="w-5 h-5" />
-                </div>
-                <button
-                  onClick={(e) => handleDelete(doc._id, e)}
-                  className="text-slate-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
-                  title="Delete document"
-                >
-                  <TrashIcon className="w-4 h-4" />
-                </button>
-              </div>
-
-              {renamingId === doc._id ? (
-                <input
-                  autoFocus
-                  value={renameValue}
-                  onClick={(e) => e.preventDefault()}
-                  onChange={(e) => setRenameValue(e.target.value)}
-                  onBlur={() => submitRename(doc._id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") submitRename(doc._id);
-                    if (e.key === "Escape") setRenamingId(null);
-                  }}
-                  className="w-full text-base font-semibold text-slate-900 border border-emerald-300 rounded-lg px-2 py-1 mb-1 outline-none"
-                />
-              ) : (
-                <h3
-                  className="text-base font-semibold text-slate-900 mb-1 truncate"
-                  title={doc.name}
-                  onDoubleClick={(e) => startRename(doc, e)}
-                >
-                  {doc.name}
-                </h3>
-              )}
-
-              <p className="text-xs text-slate-400 mb-3">{formatSize(doc.size)}</p>
-
-              <div className="flex items-center gap-2 mb-3">
-                <Badge color="purple">{doc.flashcardCount} Flashcards</Badge>
-                <Badge color="green">{doc.quizAttemptCount} Quiz Attempts</Badge>
-              </div>
-
-              <p className="text-xs text-slate-400">Uploaded {timeAgo(doc.createdAt)}</p>
-              <button
-                onClick={(e) => startRename(doc, e)}
-                className="mt-3 text-xs text-emerald-600 hover:underline"
-              >
-                Rename
-              </button>
-            </Link>
-          ))}
-        </div>
-
-        {documents.length === 0 && !loading && (
-          <div className="mt-16 text-center text-slate-400">
-            <p className="text-sm">No documents yet. Upload a PDF to get started.</p>
+              Create
+            </button>
           </div>
-        )}
-
-        <div ref={sentinelRef} className="h-10 flex items-center justify-center mt-6">
-          {loading && <p className="text-sm text-slate-400">Loading...</p>}
         </div>
+
+        <button
+          className="btn-primary"
+          onClick={() => setShowUpload(true)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+        >
+          <Upload size={15} />
+          Upload
+        </button>
       </div>
 
-      {showUpload && <UploadModal onClose={() => setShowUpload(false)} onUploaded={handleUploaded} />}
-    </div>
-  );
-}
+      {/* Breadcrumb */}
+      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>
+        {crumbsFor(currentPath).map((c, i, arr) => (
+          <span key={c.path}>
+            <span
+              onClick={() => setCurrentPath(c.path)}
+              style={{
+                cursor: 'pointer',
+                color: i === arr.length - 1 ? 'var(--text-primary)' : 'var(--text-muted)',
+                fontWeight: i === arr.length - 1 ? 600 : 400,
+                textDecoration: i === arr.length - 1 ? 'none' : 'underline',
+              }}
+            >
+              {c.label}
+            </span>
+            {i < arr.length - 1 && <span> &gt; </span>}
+          </span>
+        ))}
+      </div>
 
-function Badge({ children, color }) {
-  const colors = {
-    purple: "bg-purple-50 text-purple-600",
-    green: "bg-emerald-50 text-emerald-600",
-  };
-  return <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${colors[color]}`}>{children}</span>;
-}
+      {/* Folder grid */}
+      {folders.length > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
+            gap: 12,
+            marginBottom: 28,
+          }}
+        >
+          {folders.map((f) => (
+            <div
+              key={f._id || f.path}
+              onClick={() => setCurrentPath(f.path)}
+              style={{
+                position: 'relative',
+                border: '1px solid var(--border)',
+                borderRadius: 3,
+                padding: '16px 14px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                background: 'transparent',
+              }}
+              className="folder-card"
+            >
+              <Folder size={18} color="var(--text-secondary)" />
+              <span
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {f.name}
+              </span>
+              <button
+                onClick={(e) => handleDeleteFolder(f.path, e)}
+                className="folder-delete"
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  right: 6,
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  padding: 3,
+                  display: 'none',
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
-function formatSize(bytes) {
-  if (!bytes) return "0 KB";
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  return `${(kb / 1024).toFixed(1)} MB`;
-}
+      <style>{`
+        .folder-card:hover .folder-delete { display: flex !important; }
+        .folder-delete:hover { color: var(--danger) !important; }
+        .doc-row:hover .doc-actions { opacity: 1; }
+      `}</style>
 
-function timeAgo(dateStr) {
-  const date = new Date(dateStr);
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
+      {/* Document list */}
+      <div style={{ border: '1px solid var(--border)', borderRadius: 3 }}>
+        {docs.length === 0 && !loadingDocs && (
+          <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
+            No documents yet. Upload a PDF to get started.
+          </div>
+        )}
+        {docs.map((doc, i) => (
+          <div
+            key={doc._id}
+            className="doc-row"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              padding: '14px 18px',
+              borderBottom: i === docs.length - 1 ? 'none' : '1px solid var(--row-divider)',
+            }}
+          >
+            <FileText size={18} color="var(--text-secondary)" />
+            <div
+              onClick={() => navigate(`/documents/${doc._id}`)}
+              style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
+            >
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {doc.name || 'Untitled document'}
+              </div>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+              {formatDate(doc.createdAt)}
+            </div>
+            <div className="doc-actions" style={{ display: 'flex', gap: 6, opacity: 0.7 }}>
+              <button
+                onClick={() => openPreview(doc)}
+                title="Preview"
+                style={{
+                  background: 'none',
+                  border: '1px solid var(--border)',
+                  borderRadius: 2,
+                  padding: 6,
+                  display: 'flex',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Eye size={14} />
+              </button>
+              <button
+                onClick={() => handleDeleteDoc(doc._id)}
+                title="Delete"
+                style={{
+                  background: 'none',
+                  border: '1px solid var(--border)',
+                  borderRadius: 2,
+                  padding: 6,
+                  display: 'flex',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </div>
+        ))}
+        <div ref={sentinelRef} style={{ height: 1 }} />
+        {loadingDocs && (
+          <div style={{ padding: '14px 18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+            Loading…
+          </div>
+        )}
+      </div>
 
-function PlusIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.5v15m7.5-7.5h-15" />
-    </svg>
-  );
-}
+      {showUpload && (
+        <UploadModal
+          folders={folders}
+          defaultFolderPath={currentPath}
+          onClose={() => setShowUpload(false)}
+          onUploaded={() => {
+            setPage(1)
+            loadDocs(1, currentPath, true)
+          }}
+        />
+      )}
 
-function DocIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-    </svg>
-  );
-}
-
-function TrashIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-    </svg>
-  );
+      {previewDoc && (
+        <div
+          onClick={closePreview}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(28, 27, 26, 0.32)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 100,
+            padding: 24,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 760,
+              height: '85vh',
+              background: 'var(--bg-page)',
+              border: '1px solid var(--text-primary)',
+              borderRadius: 3,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 18px',
+                borderBottom: '1px solid var(--border)',
+              }}
+            >
+              <span style={{ fontSize: 14, fontWeight: 600 }}>
+                {previewDoc.name || 'Preview'}
+              </span>
+              <button
+                onClick={closePreview}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', display: 'flex' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ flex: 1, padding: 0 }}>
+              {previewLoading && (
+                <div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 14 }}>Loading preview…</div>
+              )}
+              {!previewLoading && previewSrc && (
+                <iframe title="Document preview" src={previewSrc} style={{ width: '100%', height: '100%', border: 'none' }} />
+              )}
+              {!previewLoading && !previewSrc && (
+                <div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 14 }}>
+                  Preview unavailable for this document.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </PageShell>
+  )
 }

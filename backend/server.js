@@ -1,9 +1,18 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import mongoose from "mongoose";
+import path from "path";
+import { fileURLToPath } from "url";
 import { connectDB } from "./config/db.js";
 import documentsRoutes from "./routes/documents.js";
 import dashboardRoutes from "./routes/dashboard.js";
+import authRoutes from "./routes/auth.js";
+import tasksRoutes from "./routes/tasks.js";
+import quizRoomsRoutes from "./routes/quizRooms.js";
+import { auth } from "./middleware/auth.js";
+import { attachQuizRoomsSocket } from "./socket/quizRoomsSocket.js";
+import { askStatelessQuestion } from "./controllers/chatController.js";
 
 dotenv.config();
 
@@ -13,15 +22,52 @@ const PORT = process.env.PORT || 8000;
 app.use(cors());
 app.use(express.json({ limit: "5mb" }));
 
-app.use("/api/documents", documentsRoutes);
-app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/auth", authRoutes);
+app.post("/api/chat", auth, askStatelessQuestion);
+app.use("/api/documents", auth, documentsRoutes);
+app.use("/api/dashboard", auth, dashboardRoutes);
+app.use("/api/tasks", auth, tasksRoutes);
+app.use("/api/quiz-rooms", auth, quizRoomsRoutes);
 
-app.get("/", (req, res) => {
-  res.json({ message: "AI Learning Assistant API is running" });
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+if (process.env.NODE_ENV === "production") {
+  const frontendBuildPath = path.join(__dirname, "../frontend/dist");
+  app.use(express.static(frontendBuildPath));
+  
+  // Custom middleware to route client SPA requests to index.html
+  app.get("*", (req, res, next) => {
+    if (req.path.startsWith("/api") || req.path.startsWith("/socket.io")) {
+      return next();
+    }
+    res.sendFile(path.join(frontendBuildPath, "index.html"));
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.json({ message: "RankUp API is running" });
+  });
+}
+
+app.get("/api/health", (req, res) => {
+  const dbState = ["disconnected", "connected", "connecting", "disconnecting"];
+  res.json({
+    status: "ok",
+    db: dbState[mongoose.connection.readyState] || "unknown",
+  });
 });
 
 connectDB().then(() => {
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+  });
+  attachQuizRoomsSocket(server);
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(`Port ${PORT} is already in use. Stop the other process or change PORT in .env`);
+    } else {
+      console.error("Server error:", err.message);
+    }
+    process.exit(1);
   });
 });

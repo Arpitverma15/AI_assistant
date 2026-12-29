@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getQuiz, generateQuiz, submitQuizAttempt, exportQuizUrl } from "../../services/api";
+import { CheckIcon, DownloadIcon, QuizIcon, Spinner, XIcon } from "../Icons";
 
 export default function QuizTab({ doc, setDoc }) {
   const [quiz, setQuiz] = useState(doc.quiz || { questions: [], attempts: [] });
@@ -335,10 +336,6 @@ export default function QuizTab({ doc, setDoc }) {
   );
 }
 
-function Spinner() {
-  return <div className="w-8 h-8 border-3 border-slate-200 border-t-indigo-500 rounded-full animate-spin" />;
-}
-
 function QuizOptions({ difficulty, setDifficulty, sourceMode, setSourceMode, total, setTotal, disabled, compact = false }) {
   const difficulties = ["easy", "medium", "hard"];
   const totals = [5, 10, 15, 20];
@@ -409,37 +406,5 @@ function QuizOptions({ difficulty, setDifficulty, sourceMode, setSourceMode, tot
         </button>
       </div>
     </div>
-  );
-}
-
-function QuizIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
-    </svg>
-  );
-}
-
-function DownloadIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 12l4.5-4.5M12 12V3" />
-    </svg>
-  );
-}
-
-function CheckIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.5 12.75l6 6 9-13.5" />
-    </svg>
-  );
-}
-
-function XIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-    </svg>
   );
 }

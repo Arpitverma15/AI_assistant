@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import TopBar from "../components/TopBar";
 import UploadModal from "../components/UploadModal";
+import { BackIcon, DocIcon, FolderIcon } from "../components/Icons";
 import { listDocuments, listFolders, createFolder, deleteDocument, deleteFolder } from "../services/api";
 
 export default function DocumentsPage() {
-  const [view, setView] = useState("root");
   const [documents, setDocuments] = useState([]);
   const [folders, setFolders] = useState([]);
   const [currentPath, setCurrentPath] = useState("/");
@@ -83,7 +83,6 @@ export default function DocumentsPage() {
 
   const handleEnterFolder = (folderPath) => {
     setCurrentPath(folderPath);
-    if (currentPath === "/") setView("folder");
     setPage(1);
     setDocuments([]);
   };
@@ -123,11 +122,10 @@ export default function DocumentsPage() {
     parts.pop();
     const newPath = parts.length ? `/${parts.join("/")}` : "/";
     setCurrentPath(newPath);
-    setView(newPath === "/" ? "root" : "folder");
   };
 
   const breadcrumb = currentPath.split("/").filter(Boolean);
-  const isRoot = view === "root";
+  const isRoot = currentPath === "/";
 
   return (
     <div className="animate-fade-in text-slate-100">
@@ -346,22 +344,6 @@ function DocumentCard({ doc, onOpen, onDelete }) {
   );
 }
 
-function FolderIcon(props) {
-  return (
-    <svg {...props} fill="currentColor" viewBox="0 0 24 24">
-      <path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z" />
-    </svg>
-  );
-}
-
-function DocIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-    </svg>
-  );
-}
-
 function TrashIcon(props) {
   return (
     <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -374,14 +356,6 @@ function UploadIcon(props) {
   return (
     <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-    </svg>
-  );
-}
-
-function BackIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
     </svg>
   );
 }

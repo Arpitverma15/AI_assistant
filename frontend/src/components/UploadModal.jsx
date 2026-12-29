@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { uploadDocument } from "../services/api";
+import { DocIcon, XIcon } from "./Icons";
 
 export default function UploadModal({ onClose, onUploaded, folderPath = "/" }) {
   const [file, setFile] = useState(null);
@@ -47,7 +48,7 @@ export default function UploadModal({ onClose, onUploaded, folderPath = "/" }) {
             <p className="text-xs text-slate-400 mt-0.5">(better performance for lesser pages)</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
-            <CloseIcon className="w-5 h-5" />
+            <XIcon className="w-5 h-5" />
           </button>
         </div>
 
@@ -108,21 +109,5 @@ export default function UploadModal({ onClose, onUploaded, folderPath = "/" }) {
         </button>
       </div>
     </div>
-  );
-}
-
-function CloseIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  );
-}
-
-function DocIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-    </svg>
   );
 }

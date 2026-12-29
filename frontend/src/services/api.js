@@ -54,6 +54,19 @@ export const listDocuments = async (page = 1, limit = 10, folderPath = "/", all 
   return apiFetch(`${BASE_URL}/documents?page=${page}&limit=${limit}&folderPath=${fp}`);
 };
 
+export const listAllDocuments = async () => {
+  const all = [];
+  let page = 1;
+  let hasMore = true;
+  while (hasMore) {
+    const data = await listDocuments(page, 50, "/", true);
+    all.push(...(data.documents || []));
+    hasMore = data.hasMore;
+    page += 1;
+  }
+  return all;
+};
+
 export const listFolders = async (path = "/", all = false) => {
   const p = encodeURIComponent(path || "/");
   return apiFetch(`${BASE_URL}/documents/folders?path=${p}&all=${all}`);

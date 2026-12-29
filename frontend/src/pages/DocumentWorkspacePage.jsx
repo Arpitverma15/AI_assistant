@@ -5,6 +5,7 @@ import ChatTab from "../components/document/ChatTab";
 import SummaryTab from "../components/document/SummaryTab";
 import FlashcardsTab from "../components/document/FlashcardsTab";
 import QuizTab from "../components/document/QuizTab";
+import { BackIcon } from "../components/Icons";
 
 const TABS = ["Chat", "Summary", "Flashcards", "Quizzes"];
 
@@ -120,14 +121,6 @@ export default function DocumentWorkspacePage() {
       {activeTab === "Flashcards" && <FlashcardsTab doc={doc} setDoc={setDoc} />}
       {activeTab === "Quizzes" && <QuizTab doc={doc} setDoc={setDoc} />}
     </div>
-  );
-}
-
-function BackIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-    </svg>
   );
 }
 

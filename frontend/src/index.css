@@ -48,20 +48,6 @@ body {
   animation: fade-in 0.25s ease-out both;
 }
 
-/* Professional solid or clean subtle styling instead of harsh AI gradients */
-.hero-gradient {
-  background: #4f46e5;
-}
-
-.gradient-text {
-  color: #ffffff;
-}
-
-.glass-card {
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(51, 65, 85, 0.6);
-}
-
 .stat-card {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -97,11 +83,6 @@ body {
 .btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-@keyframes flip-in {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(180deg); }
 }
 
 /* Newton's Cradle Loading Animation */

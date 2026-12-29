@@ -39,16 +39,16 @@ export function AuthProvider({ children }) {
     fetchUser();
   }, [token]);
 
-  const login = async (email, password) => {
+  const authenticate = async (endpoint, body, fallbackError) => {
     const BASE_URL = import.meta.env.VITE_API_URL || "/api";
-    const response = await fetch(`${BASE_URL}/auth/login`, {
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(body),
     });
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data.error || "Login failed");
+      throw new Error(data.error || fallbackError);
     }
     localStorage.setItem("rankup_token", data.token);
     setToken(data.token);
@@ -56,39 +56,14 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
-  const register = async (name, email, password) => {
-    const BASE_URL = import.meta.env.VITE_API_URL || "/api";
-    const response = await fetch(`${BASE_URL}/auth/register`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Registration failed");
-    }
-    localStorage.setItem("rankup_token", data.token);
-    setToken(data.token);
-    setUser(data.user);
-    return data.user;
-  };
+  const login = (email, password) =>
+    authenticate("/auth/login", { email, password }, "Login failed");
 
-  const googleLogin = async (credential) => {
-    const BASE_URL = import.meta.env.VITE_API_URL || "/api";
-    const response = await fetch(`${BASE_URL}/auth/google`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ credential }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || "Google login failed");
-    }
-    localStorage.setItem("rankup_token", data.token);
-    setToken(data.token);
-    setUser(data.user);
-    return data.user;
-  };
+  const register = (name, email, password) =>
+    authenticate("/auth/register", { name, email, password }, "Registration failed");
+
+  const googleLogin = (credential) =>
+    authenticate("/auth/google", { credential }, "Google login failed");
 
   const logout = () => {
     localStorage.removeItem("rankup_token");

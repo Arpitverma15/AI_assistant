@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getSummary } from "../../services/api";
+import { Spinner } from "../Icons";
 
 export default function SummaryTab({ doc, setDoc }) {
   const [summary, setSummary] = useState(doc.summary?.generated ? doc.summary : null);
@@ -36,7 +37,7 @@ export default function SummaryTab({ doc, setDoc }) {
   if (loading) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 flex flex-col items-center justify-center text-center text-slate-100">
-        <Spinner />
+        <Spinner colorClass="border-t-emerald-500" />
         <p className="text-sm text-slate-400 mt-3">Generating summary from document...</p>
       </div>
     );
@@ -94,12 +95,6 @@ export default function SummaryTab({ doc, setDoc }) {
         {view === "quick" ? summary?.quick : summary?.detailed}
       </div>
     </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <div className="w-8 h-8 border-3 border-slate-200 border-t-emerald-500 rounded-full animate-spin" />
   );
 }
 

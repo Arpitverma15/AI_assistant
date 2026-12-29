@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import TopBar from "../components/TopBar";
+import { CheckIcon, DocIcon, FolderIcon, QuizIcon, XIcon } from "../components/Icons";
 import {
   createQuizRoom,
   generateQuizFromFolders,
   joinQuizRoom,
+  listAllDocuments,
   listFolders,
   analyzeQuiz,
-  listDocuments,
 } from "../services/api";
 import {
   finishQuizSocketRoom,
@@ -88,15 +89,7 @@ export default function QuizzesPage() {
         if (!mounted) return;
         setFolders(fData.folders || []);
 
-        let allDocuments = [];
-        let page = 1;
-        let hasMore = true;
-        while (hasMore) {
-          const dData = await listDocuments(page, 50, "/", true);
-          allDocuments = allDocuments.concat(dData.documents || []);
-          hasMore = dData.hasMore;
-          page += 1;
-        }
+        const allDocuments = await listAllDocuments();
 
         if (mounted) {
           setAllDocs(allDocuments);
@@ -957,30 +950,6 @@ function formatBoldText(text) {
   );
 }
 
-function QuizIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
-    </svg>
-  );
-}
-
-function CheckIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.5 12.75l6 6 9-13.5" />
-    </svg>
-  );
-}
-
-function XIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-    </svg>
-  );
-}
-
 function FolderAccordion({ title, documents, selectedDocIds, toggleDoc, toggleFolderDocs }) {
   const [expanded, setExpanded] = useState(true);
   const docIds = documents.map((d) => d._id);
@@ -1044,21 +1013,5 @@ function FolderAccordion({ title, documents, selectedDocIds, toggleDoc, toggleFo
         </div>
       )}
     </div>
-  );
-}
-
-function FolderIcon(props) {
-  return (
-    <svg {...props} fill="currentColor" viewBox="0 0 24 24">
-      <path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z" />
-    </svg>
-  );
-}
-
-function DocIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-    </svg>
   );
 }

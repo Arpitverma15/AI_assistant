@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import TopBar from "../components/TopBar";
 import { statelessChat } from "../services/api";
+import { Dot, SendIcon } from "../components/Icons";
 
 export default function ChatPage() {
   const [messages, setMessages] = useState([]);
@@ -103,7 +104,7 @@ export default function ChatPage() {
             {loading && (
               <div className="flex justify-start animate-pulse">
                 <div className="bg-slate-900 border border-slate-800 text-slate-500 rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5 shadow-sm">
-                  <Dot /> <Dot delay="150ms" /> <Dot delay="300ms" />
+                  <Dot colorClass="bg-slate-500" /> <Dot delay="150ms" colorClass="bg-slate-500" /> <Dot delay="300ms" colorClass="bg-slate-500" />
                 </div>
               </div>
             )}
@@ -139,22 +140,5 @@ export default function ChatPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-function Dot({ delay = "0ms" }) {
-  return (
-    <span
-      className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-bounce"
-      style={{ animationDelay: delay }}
-    />
-  );
-}
-
-function SendIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-    </svg>
   );
 }

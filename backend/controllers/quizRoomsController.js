@@ -51,23 +51,11 @@ export const joinRoom = async (req, res) => {
   }
 };
 
-export const getRoom = async (req, res) => {
-  try {
-    const room = await QuizRoom.findOne({ code: req.params.code.toUpperCase() });
-    if (!room) return res.status(404).json({ error: "Room not found." });
-    if (!canAccess(room, req.user.id)) return res.status(403).json({ error: "Join this room first." });
-    res.json({ room: toRoom(room, req.user.id) });
-  } catch (error) {
-    console.error("Get quiz room error:", error);
-    res.status(500).json({ error: "Failed to load quiz room." });
-  }
-};
-
-export function normalizeQuestions(questions) {
+export function normalizeQuestions(questions, limit = 20) {
   if (!Array.isArray(questions)) return [];
   return questions
     .filter((q) => q?.question && Array.isArray(q.options) && q.options.length === 4)
-    .slice(0, 20)
+    .slice(0, limit)
     .map((q) => ({
       question: String(q.question),
       options: q.options.map(String),

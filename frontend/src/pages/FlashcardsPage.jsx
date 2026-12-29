@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import TopBar from "../components/TopBar";
-import { listDocuments, getFlashcards } from "../services/api";
+import { CardIcon, DocIcon } from "../components/Icons";
+import { listAllDocuments, getFlashcards } from "../services/api";
 
 export default function FlashcardsPage() {
   const [groups, setGroups] = useState([]); // [{ doc, flashcards }]
@@ -14,16 +15,7 @@ export default function FlashcardsPage() {
 
     async function load() {
       try {
-        // Fetch all documents (paginate through everything)
-        let all = [];
-        let page = 1;
-        let hasMore = true;
-        while (hasMore) {
-          const data = await listDocuments(page, 50, "/", true);
-          all = all.concat(data.documents);
-          hasMore = data.hasMore;
-          page += 1;
-        }
+        const all = await listAllDocuments();
 
         const withCards = all.filter((d) => d.flashcardCount > 0);
 
@@ -146,22 +138,6 @@ function FlashcardPreview({ card }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function CardIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-    </svg>
-  );
-}
-
-function DocIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-    </svg>
   );
 }
 

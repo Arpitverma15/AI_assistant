@@ -1,5 +1,3 @@
-import React from "react";
-
 /**
  * NewtonsCradleLoader
  * A physics-inspired Newton's Cradle loading screen styled for the dark navy / bluish theme.
@@ -39,60 +37,21 @@ export default function NewtonsCradleLoader({
 
         {/* 5 Pendulums in Flex Layout (Each 28px wide so balls touch with 0 gap) */}
         <div className="relative flex justify-center items-start w-[140px] h-[126px] overflow-visible">
-          {/* Ball 0 (Leftmost - Swings outward to +60deg left, then back to 0deg impact) */}
-          <div
-            className="w-[28px] h-[120px] origin-top animate-cradle-left flex flex-col items-center"
-            style={{ transformOrigin: "top center" }}
-          >
-            <div className="w-[1.5px] h-[92px] bg-slate-500/80" />
-            <div className="relative w-[28px] h-[28px] rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 border border-slate-700 shadow-sm shrink-0">
-              <div className="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/70" />
-            </div>
-          </div>
-
-          {/* Ball 1 (Middle-Left - Stationary) */}
-          <div
-            className="w-[28px] h-[120px] origin-top flex flex-col items-center"
-            style={{ transformOrigin: "top center" }}
-          >
-            <div className="w-[1.5px] h-[92px] bg-slate-500/80" />
-            <div className="relative w-[28px] h-[28px] rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 border border-slate-700 shadow-sm shrink-0">
-              <div className="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/70" />
-            </div>
-          </div>
-
-          {/* Ball 2 (Center - Stationary) */}
-          <div
-            className="w-[28px] h-[120px] origin-top flex flex-col items-center"
-            style={{ transformOrigin: "top center" }}
-          >
-            <div className="w-[1.5px] h-[92px] bg-slate-500/80" />
-            <div className="relative w-[28px] h-[28px] rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 border border-slate-700 shadow-sm shrink-0">
-              <div className="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/70" />
-            </div>
-          </div>
-
-          {/* Ball 3 (Middle-Right - Stationary) */}
-          <div
-            className="w-[28px] h-[120px] origin-top flex flex-col items-center"
-            style={{ transformOrigin: "top center" }}
-          >
-            <div className="w-[1.5px] h-[92px] bg-slate-500/80" />
-            <div className="relative w-[28px] h-[28px] rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 border border-slate-700 shadow-sm shrink-0">
-              <div className="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/70" />
-            </div>
-          </div>
-
-          {/* Ball 4 (Rightmost - Swings outward to -60deg right, then back to 0deg impact) */}
-          <div
-            className="w-[28px] h-[120px] origin-top animate-cradle-right flex flex-col items-center"
-            style={{ transformOrigin: "top center" }}
-          >
-            <div className="w-[1.5px] h-[92px] bg-slate-500/80" />
-            <div className="relative w-[28px] h-[28px] rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 border border-slate-700 shadow-sm shrink-0">
-              <div className="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/70" />
-            </div>
-          </div>
+          {[0, 1, 2, 3, 4].map((i) => {
+            const swingClass = i === 0 ? "animate-cradle-left" : i === 4 ? "animate-cradle-right" : "";
+            return (
+              <div
+                key={i}
+                className={`w-[28px] h-[120px] origin-top ${swingClass} flex flex-col items-center`}
+                style={{ transformOrigin: "top center" }}
+              >
+                <div className="w-[1.5px] h-[92px] bg-slate-500/80" />
+                <div className="relative w-[28px] h-[28px] rounded-full bg-gradient-to-b from-slate-200 via-slate-400 to-slate-600 border border-slate-700 shadow-sm shrink-0">
+                  <div className="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/70" />
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Dynamic Ground Shadow */}

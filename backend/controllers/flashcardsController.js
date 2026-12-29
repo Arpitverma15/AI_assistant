@@ -1,7 +1,7 @@
 import Document from "../models/Document.js";
 import Activity from "../models/Activity.js";
 import { callGroq, parseJsonResponse } from "../utils/groq.js";
-import { buildFlashcardsPdf } from "../utils/pdfExport.js";
+import { buildFlashcardsPdf, sanitizeFilename } from "../utils/pdfExport.js";
 
 const FLASHCARDS_PER_GENERATION = 5;
 const FLASHCARDS_MAX = 30;
@@ -123,7 +123,3 @@ export const exportFlashcards = async (req, res) => {
     res.status(500).json({ error: "Failed to export flashcards." });
   }
 };
-
-function sanitizeFilename(name) {
-  return name.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 80) || "document";
-}

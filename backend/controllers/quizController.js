@@ -2,7 +2,8 @@ import Document from "../models/Document.js";
 import Folder from "../models/Folder.js";
 import Activity from "../models/Activity.js";
 import { callGroq, parseJsonResponse } from "../utils/groq.js";
-import { buildQuizPdf } from "../utils/pdfExport.js";
+import { buildQuizPdf, sanitizeFilename } from "../utils/pdfExport.js";
+import { normalizeQuestions } from "./quizRoomsController.js";
 
 const ALLOWED_QUIZ_COUNTS = [5, 10, 15, 20];
 const DIFFICULTY_INSTRUCTIONS = {
@@ -10,6 +11,12 @@ const DIFFICULTY_INSTRUCTIONS = {
   medium: "Medium: test understanding, application, and connections between related ideas.",
   hard: "Hard: test deeper reasoning, edge cases, multi-step application, and commonly confused concepts.",
 };
+
+function getSourceInstruction(useInternet) {
+  return useInternet
+    ? "Use the uploaded PDF as the syllabus and primary scope. You may use your internal knowledge to include relevant exam-style questions, examples, and current context that match the PDF topics. Do not introduce unrelated topics. Note: Live Google Search grounding is not available."
+    : "Use only the uploaded PDF content. Do not use outside knowledge or unrelated topics.";
+}
 
 // Chunk text into segments of maxLength (characters)
 function chunkText(text, maxLength = 12000) {
@@ -80,16 +87,7 @@ Rules:
       try {
         const raw = await callGroq(systemPrompt, userPrompt);
         const parsed = parseJsonResponse(raw);
-        if (Array.isArray(parsed)) {
-          return parsed
-            .filter((q) => q && q.question && Array.isArray(q.options) && q.options.length === 4)
-            .slice(0, req.count)
-            .map((q) => ({
-              question: String(q.question),
-              options: q.options.map(String),
-              correctIndex: Math.min(Math.max(parseInt(q.correctIndex) || 0, 0), 3),
-            }));
-        }
+        return normalizeQuestions(parsed, req.count);
       } catch (err) {
         console.error(`Error generating questions for chunk ${i}:`, err.message || err);
       }
@@ -119,9 +117,7 @@ export const generateQuiz = async (req, res) => {
       return res.status(404).json({ error: "Document not found" });
     }
 
-    const sourceInstruction = useInternet
-      ? "Use the uploaded PDF as the syllabus and primary scope. You may use your internal knowledge to include relevant exam-style questions, examples, and current context that match the PDF topics. Do not introduce unrelated topics. Note: Live Google Search grounding is not available."
-      : "Use only the uploaded PDF content. Do not use outside knowledge or unrelated topics.";
+    const sourceInstruction = getSourceInstruction(useInternet);
 
     // PDF text for context
     const pdfText = doc.extractedText || "";
@@ -297,14 +293,8 @@ export const generateQuizFromFolders = async (req, res) => {
       return res.status(400).json({ error: "No documents found." });
     }
 
-    const normalizedDifficulty = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium";
+    const normalizedDifficulty = DIFFICULTY_INSTRUCTIONS[difficulty] ? difficulty : "medium";
     const useInternet = sourceMode === "document_internet";
-
-    const DIFFICULTY_INSTRUCTIONS = {
-      easy: "Easy: test direct recall, definitions, and basic comprehension from the material.",
-      medium: "Medium: test understanding, application, and connections between related ideas.",
-      hard: "Hard: test deeper reasoning, edge cases, multi-step application, and commonly confused concepts.",
-    };
 
     const target = normalizeQuestionCount(total);
     const collected = [];
@@ -329,9 +319,7 @@ export const generateQuizFromFolders = async (req, res) => {
       remainingQuestions -= countForThisDoc;
     }
 
-    const sourceInstruction = useInternet
-      ? "Use the uploaded PDF as the syllabus and primary scope. You may use your internal knowledge to include relevant exam-style questions, examples, and current context that match the PDF topics. Do not introduce unrelated topics. Note: Live Google Search grounding is not available."
-      : "Use only the uploaded PDF content. Do not use outside knowledge or unrelated topics.";
+    const sourceInstruction = getSourceInstruction(useInternet);
 
     // Run generations for all active documents in parallel
     const promises = docRequests
@@ -369,10 +357,6 @@ export const generateQuizFromFolders = async (req, res) => {
     res.status(500).json({ error: error.message || "Failed to generate quiz from folders." });
   }
 };
-
-function sanitizeFilename(name) {
-  return name.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 80) || "document";
-}
 
 function normalizeQuestionCount(total) {
   const requested = parseInt(total) || 5;

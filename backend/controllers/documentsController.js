@@ -3,6 +3,7 @@ import Activity from "../models/Activity.js";
 import mongoose from "mongoose";
 import Folder from "../models/Folder.js";
 import QuizRoom from "../models/QuizRoom.js";
+import { extractTextFromBuffer } from "../utils/groq.js";
 
 // POST /api/documents  (multipart, field: pdf)
 export const uploadDocument = async (req, res) => {
@@ -15,13 +16,16 @@ export const uploadDocument = async (req, res) => {
     const name = (req.body.name && req.body.name.trim()) || pdfFile.originalname.replace(/\.pdf$/i, "");
     const folderPath = (req.body.folderPath && req.body.folderPath.trim()) || "/";
 
+    // Extract text ONCE at upload time, avoiding storing heavy binary Base64 in MongoDB
+    const extractedText = await extractTextFromBuffer(pdfFile.buffer);
+
     const doc = await Document.create({
       userId: req.user.id,
       name,
       originalFileName: pdfFile.originalname,
       mimeType: pdfFile.mimetype,
       size: pdfFile.size,
-      pdfBase64: pdfFile.buffer.toString("base64"),
+      extractedText,
       folderPath,
     });
 
@@ -79,7 +83,7 @@ export const listDocuments = async (req, res) => {
   }
 };
 
-// GET /api/documents/:id  -> full document including pdfBase64 (for viewer)
+// GET /api/documents/:id  -> full document including extractedText
 export const getDocument = async (req, res) => {
   try {
     const doc = await Document.findOne({ _id: req.params.id, userId: req.user.id });
@@ -154,7 +158,12 @@ export const deleteDocument = async (req, res) => {
 export const listFolders = async (req, res) => {
   try {
     const path = req.query.path || "/";
-    const folders = await Folder.find({ userId: req.user.id, parent: path }).sort({ name: 1 });
+    const all = req.query.all === "true";
+    const filter = { userId: req.user.id };
+    if (!all) {
+      filter.parent = path;
+    }
+    const folders = await Folder.find(filter).sort({ path: 1, name: 1 });
     res.json({ folders });
   } catch (error) {
     console.error("List folders error:", error);
@@ -169,6 +178,13 @@ export const createFolder = async (req, res) => {
     const parts = path.split("/").filter(Boolean);
     const name = parts[parts.length - 1] || "/";
     const parent = parts.length > 1 ? `/${parts.slice(0, -1).join("/")}` : "/";
+
+    if (parent !== "/") {
+      const parentExists = await Folder.exists({ userId: req.user.id, path: parent });
+      if (!parentExists) {
+        return res.status(400).json({ error: "Parent folder does not exist." });
+      }
+    }
     
     const existing = await Folder.findOne({ userId: req.user.id, path });
     if (existing) return res.status(400).json({ error: "Folder already exists" });
@@ -251,6 +267,7 @@ function toSummary(doc) {
     name: doc.name,
     originalFileName: doc.originalFileName,
     size: doc.size,
+    folderPath: doc.folderPath || "/",
     flashcardCount: doc.flashcards?.length || 0,
     quizAttemptCount: doc.quiz?.attempts?.length || 0,
     hasQuiz: (doc.quiz?.questions?.length || 0) > 0,
@@ -269,7 +286,8 @@ function toFull(doc) {
     originalFileName: doc.originalFileName,
     mimeType: doc.mimeType,
     size: doc.size,
-    pdfBase64: doc.pdfBase64,
+    folderPath: doc.folderPath || "/",
+    extractedText: doc.extractedText || "",
     chatHistory: doc.chatHistory,
     summary: doc.summary,
     flashcards: doc.flashcards,

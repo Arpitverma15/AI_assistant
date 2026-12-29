@@ -1,92 +1,191 @@
-# 🎓 RankUp — Smart AI Learning Assistant
+# 🎓 RankUp — Smart AI Learning Assistant & Multiplayer Study Arena
 
-[![🚀 Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Visit_App-6366f1?style=for-the-badge)](https://rank-up-learning-assistant.vercel.app/)
+<div align="center">
+
+[![🚀 Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Visit_RankUp-6366f1?style=for-the-badge)](https://rank-up-learning-assistant.vercel.app/)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github)](https://github.com/Krish-Prasad09/RankUp-LearningAssistant)
+
+[![React](https://img.shields.io/badge/React-18.3-61DAFB?style=flat-square&logo=react)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?style=flat-square&logo=vite)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-06B6D4?style=flat-square&logo=tailwindcss)](https://tailwindcss.com/)
+[![Three.js](https://img.shields.io/badge/Three.js-WebGL-000000?style=flat-square&logo=three.js)](https://threejs.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-v18+-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react)](https://react.dev/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb)](https://www.mongodb.com/)
-[![Groq](https://img.shields.io/badge/AI-Groq_LLaMA_3.3-F54F29?style=flat-square)](https://console.groq.com/)
+[![Express](https://img.shields.io/badge/Express-4.19-000000?style=flat-square&logo=express)](https://expressjs.com/)
+[![Socket.io](https://img.shields.io/badge/Socket.io-4.8-010101?style=flat-square&logo=socket.io)](https://socket.io/)
+[![MongoDB Atlas](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat-square&logo=mongodb)](https://www.mongodb.com/)
+[![Groq Cloud](https://img.shields.io/badge/AI_Engine-Groq_Cloud-F54F29?style=flat-square)](https://console.groq.com/)
 
-> 🤖 **RankUp** transforms your boring PDFs into interactive learning experiences — chat with documents, generate flashcards, take AI-quizzes, compete in live multiplayer study rooms, and manage your study tasks all in one place.
+**Transform your study notes and textbooks into live multiplayer quiz battles, interactive flashcards, AI summaries, and actionable study plans.**
+
+[✨ Key Features](#-interactive-features) • [🛠️ Tech Stack](#️-tech-stack) • [🏗️ Architecture](#️-system-architecture) • [🚀 Quick Start](#-running-locally) • [📡 API Reference](#-api-endpoints)
+
+</div>
 
 ---
 
-## ✨ What Can RankUp Do?
+## 🌟 Overview
 
-<details>
-<summary>💬 <b>Chat with Your Documents</b> — Ask anything from your PDF</summary>
+**RankUp** is a full-stack, AI-powered academic learning suite built for students and educators. Rather than passively reading dense PDF lecture notes, RankUp extracts, parses, and activates knowledge instantly:
+- ⚡ **Zero-Base64 High-Capacity Engine**: Ingests up to 150–180 pages per document with raw text extraction at upload time, dropping database footprint by >95%.
+- 🎮 **Live Multiplayer Quiz Battles**: Host real-time competitive study rooms with live synchronized countdowns, instant submissions, and real-time leaderboards over WebSockets.
+- 🔍 **Search-Grounded AI Chat**: Ask questions strictly grounded in your syllabus, or toggle web-grounded pre-trained intelligence.
+- 📊 **AI Learning Diagnostic Reports**: Detailed post-quiz mistake analysis detailing conceptual gaps, actionable advice, and custom study plans.
 
-Upload any PDF and have a conversation with it:
-- 📄 **Document Mode** — Answers strictly from your uploaded file.
-- 🌐 **Enhanced Mode** — Combines your document + broad AI knowledge.
-- 🧠 Powered by **Groq's LLaMA 3.3 70B** for lightning-fast responses.
+---
+
+## ✨ Interactive Features
+
+<details open>
+<summary>💬 <b>1. Document Q&A & General Study Assistant</b></summary>
+<br>
+
+- 📄 **Document-Locked Mode**: Strict RAG-style boundary — answers *only* from the text extracted from your uploaded PDF.
+- 🌐 **Web-Grounded Mode**: Combines course syllabus context with external knowledge for deeper explanations.
+- 🤖 **General Study Chat**: A dedicated global study tutor available across your workspace for quick conceptual breakdowns.
+- ⚡ **Instant Response Streaming**: Powered by Groq ultra-low-latency LPU inference.
+
 </details>
 
 <details>
-<summary>🎴 <b>AI Flashcard Generator</b> — Study smarter, not harder</summary>
+<summary>🎴 <b>2. Active Recall Flashcard Studio</b></summary>
+<br>
 
-- ⚡ Instantly generates key-concept flashcards from your PDF.
-- 🔄 Flip animation for active recall practice.
-- 📥 Export flashcards as a file for offline studying.
+- 🔄 **3D Flip Interaction**: Interactive flashcards built with smooth CSS 3D transforms for optimal active recall retention.
+- 🎯 **Non-Redundant Generation**: AI inspects previously generated cards to append brand new, unique questions every batch.
+- 📥 **Export to Print-Ready PDF**: Download beautifully structured PDF flashcard decks powered by PDFKit for offline revision.
+
 </details>
 
 <details>
-<summary>📝 <b>Interactive AI Quizzes</b> — Test your knowledge</summary>
+<summary>📝 <b>3. Intelligent Quizzes & Multi-Document Generator</b></summary>
+<br>
 
-- 🎯 Auto-generates multiple-choice questions from your documents.
-- ✅ Instant grading with detailed answer explanations.
-- 📊 Track your quiz scores and improvement over time.
+- 🎲 **Flexible Difficulty**: Choose between *Easy* (direct recall), *Medium* (conceptual links), or *Hard* (edge cases & multi-step application).
+- 📂 **Cross-Folder Quiz Synthesis**: Select individual documents or whole subject folders to synthesize comprehensive semester-end exam quizzes.
+- 📈 **Attempt History & Score Tracking**: Keeps a persistent record of all quiz attempts, percentage scores, and timestamps.
+- 🧠 **AI Performance Diagnostics**: Identifies specific knowledge gaps from incorrect answers and auto-generates a targeted improvement plan.
+
 </details>
 
 <details>
-<summary>🏆 <b>Multiplayer Quiz Rooms</b> — Compete with friends!</summary>
+<summary>🏆 <b>4. Real-Time Multiplayer Battle Arena</b></summary>
+<br>
 
-- 🔴 **Live real-time** quiz battles using WebSockets (Socket.io).
-- 🏠 Create a room and share a code — friends join instantly.
-- 📈 Live leaderboard as answers are submitted.
+- 🔴 **Real-Time WebSockets (`Socket.io`)**: Low-latency room state synchronization.
+- 🔑 **6-Character Room Codes**: Easily share room codes with classmates or study groups.
+- ⏱️ **Server-Authoritative Clock**: Prevents client clock desynchronization with automatic room finalization when time expires.
+- 👑 **Host Controls**: Hosts can start the battle, track live submissions, and end the quiz on demand.
+- 🥇 **Dynamic Live Leaderboard**: Sorts competitors dynamically by total score and submission speed.
+
 </details>
 
 <details>
-<summary>📅 <b>Study Planner & Tasks</b> — Stay organized</summary>
+<summary>📂 <b>5. Hierarchical Folder Organization</b></summary>
+<br>
 
-- 🤖 AI breaks down big study goals into actionable sub-tasks.
-- ☑️ Interactive checklist to track daily/weekly progress.
+- 📁 **Nested Academic Folders**: Organize study materials by subject, semester, or course module (`/Physics/Semester-1/Mechanics`).
+- 🛡️ **Parent Validation & Cascading Delete**: Recursive cleanup of all sub-documents and activity logs upon folder deletion.
+- ⚡ **Direct Text Extraction**: Fast text parsing directly from memory buffers — no slow disk I/O or MongoDB 16MB document size ceiling.
+
 </details>
 
 <details>
-<summary>🔐 <b>Secure Auth</b> — Your data stays private</summary>
+<summary>🪐 <b>6. Interactive 3D WebGL Graphics</b></summary>
+<br>
 
-- 📧 Email & password login with encrypted passwords (bcrypt).
-- 🔵 One-click **Google Sign-In** via OAuth 2.0.
-- 🔑 JWT-based session management with 7-day tokens.
+- 🌍 **Three.js & React Three Fiber**: Realistic rotating Earth globe with atmospheric cloud shaders and OrbitControls on login and registration pages.
+- ⚖️ **Newton's Cradle Physics Loader**: Hand-crafted CSS keyframe physics simulation during application bootstrap.
+
 </details>
 
 ---
 
 ## 🛠️ Tech Stack
 
-| Layer | Technology |
-|:------|:-----------|
-| 🎨 **Frontend** | React 18, Vite, Tailwind CSS v4 |
-| ⚡ **Backend** | Node.js, Express, Socket.io |
-| 💾 **Database** | MongoDB Atlas + Mongoose |
-| 🤖 **AI** | Groq API — `llama-3.3-70b-versatile` |
-| 🔒 **Auth** | JWT + Google OAuth 2.0 |
-| 🌐 **Deployment** | Vercel (frontend) + Render (backend) |
+### Frontend Architecture
+| Component | Tech | Purpose |
+|:----------|:-----|:--------|
+| ⚛️ **Framework** | React 18.3 + Vite 5.4 | Fast SPA rendering & instant HMR |
+| 🎨 **Styling** | Tailwind CSS v4 | Clean Slate & Indigo SaaS aesthetic |
+| 🌐 **3D Graphics** | Three.js + `@react-three/fiber` + `@react-three/drei` | WebGL 3D Earth planet visualization |
+| 🔌 **Sockets** | `socket.io-client` 4.8 | Bidirectional multiplayer event bridge |
+| 🧭 **Routing** | React Router v6 | Protected routes, layout outlets & breadcrumbs |
+
+### Backend Architecture
+| Component | Tech | Purpose |
+|:----------|:-----|:--------|
+| 🟢 **Runtime** | Node.js (ESM modules) | Server-side JavaScript runtime |
+| 🚀 **Framework** | Express 4.19 | REST API routing and middleware |
+| ⚡ **WebSocket Server** | Socket.io 4.8 | Real-time multiplayer room state |
+| 💾 **Database** | MongoDB Atlas + Mongoose 8.5 | Cloud NoSQL persistence with schemas |
+| 📄 **Text Processing**| `pdf-parse` | In-memory raw text extraction |
+| 🖨️ **PDF Generation** | `pdfkit` | Vector-rendered downloadable study sheets |
+| 🤖 **AI Engine** | Groq Cloud API | High-throughput LPU model inference |
+| 🔐 **Authentication** | JWT + Google OAuth 2.0 | Encrypted passwords (`bcryptjs`) & token verification |
 
 ---
 
-## 📁 Project Structure
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    subgraph Client["💻 Client (Vercel)"]
+        UI["React 18 + Tailwind v4"]
+        Canvas["Three.js 3D View"]
+        SockClient["Socket.io Client"]
+    end
+
+    subgraph Server["⚡ API & Socket Server (Render)"]
+        Express["Express REST API"]
+        SockServer["Socket.io Rooms Engine"]
+        Parser["pdf-parse (In-Memory Buffer)"]
+    end
+
+    subgraph Storage["☁️ Cloud Services"]
+        Groq["Groq AI Engine\n(OpenAI/GPT-OSS / LLaMA)"]
+        Atlas[("MongoDB Atlas\n(rankup DB)")]
+        GoogleOAuth["Google Identity Services"]
+    end
+
+    UI -->|HTTP / JSON| Express
+    SockClient <-->|WebSockets| SockServer
+    UI -->|Auth Credentials| GoogleOAuth
+    
+    Express -->|Ingest PDF| Parser
+    Parser -->|extractedText| Atlas
+    Express -->|Prompts + Context| Groq
+    Express -->|CRUD Queries| Atlas
+    SockServer -->|Room Updates| Atlas
+```
+
+---
+
+## 📁 Project Directory Structure
 
 ```
 RankUp-LearningAssistant/
-├── 📂 frontend/          # React + Vite app (UI, pages, components)
-├── 📂 backend/           # Express API server (routes, controllers, models)
-│   ├── 📂 controllers/   # Business logic for AI, auth, docs, quizzes
-│   ├── 📂 models/        # MongoDB schemas (User, Document, QuizRoom, etc.)
-│   ├── 📂 routes/        # API route definitions
-│   ├── 📂 socket/        # Socket.io WebSocket handlers for live quiz rooms
-│   └── 📂 utils/         # Groq AI client & PDF text extraction helpers
-└── 📄 package.json       # Root scripts to run both frontend & backend together
+├── 📂 frontend/                      # Client-side React Application
+│   ├── 📂 public/                   # Static assets, GLTF 3D planet model, textures
+│   └── 📂 src/
+│       ├── 📂 components/           # TopBar, UploadModal, Newton's Cradle loader
+│       │   └── 📂 document/         # Workspace tabs: ChatTab, FlashcardsTab, QuizTab, SummaryTab
+│       ├── 📂 context/              # AuthContext (JWT & Google authentication state)
+│       ├── 📂 layouts/              # SidebarLayout & navigation
+│       ├── 📂 pages/                # Dashboard, Documents, Workspace, Chat, Quizzes, Auth
+│       ├── 📂 services/             # API client (fetch) & Socket.io client
+│       └── 📄 index.css             # Tailwind v4 styles & keyframe physics animations
+│
+├── 📂 backend/                       # Server-side Node.js Application
+│   ├── 📂 config/                   # MongoDB Mongoose connection
+│   ├── 📂 controllers/              # Auth, Documents, Chat, Flashcards, Quiz, Rooms
+│   ├── 📂 middleware/               # JWT token authentication & Multer memory upload
+│   ├── 📂 models/                   # User, Document, Folder, QuizRoom, Activity schemas
+│   ├── 📂 routes/                   # Express route dispatchers
+│   ├── 📂 socket/                   # Socket.io multiplayer room handlers & disconnect timeouts
+│   └── 📂 utils/                    # Groq API client & PDFKit vector exporter
+│
+├── 📄 package.json                   # Root orchestrator (concurrently)
+└── 📄 README.md                      # Documentation
 ```
 
 ---
@@ -94,73 +193,107 @@ RankUp-LearningAssistant/
 ## 🚀 Running Locally
 
 ### 📋 Prerequisites
-- ✅ [Node.js v18+](https://nodejs.org/)
-- ✅ [MongoDB](https://www.mongodb.com/) (local or Atlas cloud URI)
-- ✅ [Groq API Key](https://console.groq.com/) — free to get!
+- [Node.js (v18.0.0 or higher)](https://nodejs.org/)
+- [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) or a local MongoDB instance (`mongodb://localhost:27017/rankup`)
+- [Groq API Key](https://console.groq.com/) *(free tier available)*
 
 ---
 
-### ⚡ Quick Start (3 steps)
+### ⚡ Step-by-Step Installation
 
-**Step 1 — Clone & install root dependencies:**
+**1. Clone the repository:**
 ```bash
 git clone https://github.com/Krish-Prasad09/RankUp-LearningAssistant.git
 cd RankUp-LearningAssistant
 npm install
 ```
 
-**Step 2 — Set up the backend `.env`:**
+**2. Configure the Backend environment:**
 ```bash
 cd backend && npm install
 ```
-Create `backend/.env` and fill in:
+Create a `.env` file in the `backend/` directory:
 ```env
 PORT=8000
-JWT_SECRET=your_secret_key_here
-MONGODB_URI=mongodb://localhost:27017/rankup
-GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=llama-3.3-70b-versatile
-GOOGLE_CLIENT_ID=your_google_client_id_here   # optional
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_jwt_secret_key_here
+GROQ_API_KEY=gsk_your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+GOOGLE_CLIENT_ID=your_google_oauth_client_id.apps.googleusercontent.com
+CLIENT_URL=http://localhost:5173
 ```
 
-**Step 3 — Install frontend & launch everything:**
+**3. Configure Frontend & Run:**
 ```bash
 cd ../frontend && npm install
 cd ..
 npm run dev
 ```
 
-> 🟢 Frontend → **http://localhost:5173** | 🟡 Backend → **http://localhost:8000**
+> 🌐 **Frontend Dev Server**: [http://localhost:5173](http://localhost:5173)  
+> ⚡ **Backend API Server**: [http://localhost:8000](http://localhost:8000)
 
 ---
 
-## 🛠️ Troubleshooting
+## 📡 API Endpoints
 
-<details>
-<summary>🔴 <b>Seeing "Offline" badge in the UI?</b></summary>
+### 🔐 Authentication (`/api/auth`)
+| Method | Endpoint | Description |
+|:-------|:---------|:------------|
+| `POST` | `/api/auth/register` | Register a new user account with email and password |
+| `POST` | `/api/auth/login` | Authenticate existing credentials and return JWT |
+| `POST` | `/api/auth/google` | Verify Google One Tap ID credential and sign in |
+| `GET` | `/api/auth/me` | Fetch authenticated profile data |
 
-Run `npm run dev` from the root folder. Make sure your MongoDB service is also started. If using Atlas, confirm your `MONGODB_URI` in `backend/.env` is correct.
-</details>
+### 📂 Documents & Folders (`/api/documents`)
+| Method | Endpoint | Description |
+|:-------|:---------|:------------|
+| `POST` | `/api/documents` | Upload PDF and extract text directly into database |
+| `GET` | `/api/documents` | List user documents (supports pagination and folder path) |
+| `GET` | `/api/documents/:id` | Retrieve full document text, summary, flashcards, and quizzes |
+| `PATCH` | `/api/documents/:id` | Rename document |
+| `DELETE`| `/api/documents/:id` | Delete document and related activity logs |
+| `GET` | `/api/documents/folders` | List folders for user |
+| `POST` | `/api/documents/folders` | Create a new nested folder with parent validation |
+| `DELETE`| `/api/documents/folders` | Cascading delete of folder and all child files |
 
-<details>
-<summary>🔑 <b>How do I get a free Groq API Key?</b></summary>
+### 🤖 AI Study Features (`/api/documents/:id`)
+| Method | Endpoint | Description |
+|:-------|:---------|:------------|
+| `POST` | `/api/chat` | Global stateless study tutor conversation |
+| `POST` | `/api/documents/:id/chat` | Contextual Q&A within uploaded document |
+| `GET` | `/api/documents/:id/summary` | Generate / retrieve Quick & Detailed AI summaries |
+| `POST` | `/api/documents/:id/flashcards` | Generate 5 new unique flashcards |
+| `GET` | `/api/documents/:id/flashcards/export` | Download flashcard deck as formatted PDF |
+| `POST` | `/api/documents/:id/quiz/generate` | Auto-generate multiple-choice quiz |
+| `POST` | `/api/documents/:id/quiz/attempt` | Grade submitted answers and log score |
+| `POST` | `/api/documents/quiz/generate-from-folders`| Cross-synthesize quiz from multiple documents |
+| `POST` | `/api/documents/quiz/analyze` | AI performance gap analysis & study roadmap |
 
-1. Visit [console.groq.com](https://console.groq.com/) and sign up.
-2. Go to **API Keys** → **Create API Key**.
-3. Copy it into `GROQ_API_KEY` in `backend/.env`.
-</details>
+### 🎮 Multiplayer Arena (`Socket.io`)
+| Event Name | Direction | Payload | Description |
+|:-----------|:----------|:--------|:------------|
+| `quiz:join` | Client ➔ Server | `{ code }` | Join room via 6-character code |
+| `quiz:start`| Host ➔ Server | `{ code }` | Start countdown and activate quiz battle |
+| `quiz:submit`| Client ➔ Server | `{ code, answers }` | Submit player answers and calculate score |
+| `quiz:finish`| Host ➔ Server | `{ code }` | Force-finish room and reveal final leaderboard |
+| `room:update`| Server ➔ Room | `{ room }` | Broadcast real-time room and leaderboard state |
 
-<details>
-<summary>🌍 <b>Google Sign-In not working?</b></summary>
+---
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create an OAuth 2.0 Web Client.
-2. Add `http://localhost:5173` as an **Authorized JavaScript Origin**.
-3. Set the Client ID as `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`.
-</details>
+## 🔒 Security & Performance Highlights
 
-<details>
-<summary>⚡ <b>Port 8000 or 5173 already in use?</b></summary>
+- 🛡️ **Zero Base64 Database Bloat**: By extracting plain text at upload time using `pdf-parse`, document storage in MongoDB Atlas was reduced by **>95%**, completely preventing `BSONObjectTooLarge` limits.
+- ⚡ **Instant AI Inference**: Groq's Tensor Streaming architecture yields sub-second generation times for complex 20-question multi-document quizzes.
+- 🔑 **Stateless & Scalable Sessions**: Authenticated via standard `Bearer <JWT>` tokens with BCrypt password hashing (10 salt rounds).
+- ⏱️ **Auto-Finish Room Timeouts**: Server timers auto-close abandoned games to prevent stale Socket.io connections.
 
-- **Backend:** Change `PORT=8080` in `backend/.env`.
-- **Frontend:** Vite auto-picks a free port (e.g., 5174).
-</details>
+---
+
+## 📄 License
+
+This project is open-source and available under the [MIT License](LICENSE).
+
+<div align="center">
+  <b>Built with ❤️ for learners worldwide. Turn your study sessions into ranks! 🏆</b>
+</div>

@@ -1,284 +1,410 @@
-import { useState } from 'react'
-import { generateQuiz, submitQuiz } from '../../api'
+import { useEffect, useState } from "react";
+import { getQuiz, generateQuiz, submitQuizAttempt, exportQuizUrl } from "../../services/api";
+import { CheckIcon, DownloadIcon, QuizIcon, Spinner, XIcon } from "../Icons";
 
-const DIFFICULTIES = ['easy', 'medium', 'hard']
-const SOURCES = [
-  { key: 'document', label: 'Document' },
-  { key: 'document_internet', label: 'Document + internet' },
-]
-const TOTAL_OPTIONS = [5, 10, 15, 20]
+export default function QuizTab({ doc, setDoc }) {
+  const [quiz, setQuiz] = useState(doc.quiz || { questions: [], attempts: [] });
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState("");
+  const [difficulty, setDifficulty] = useState("medium");
+  const [sourceMode, setSourceMode] = useState("document");
+  const [total, setTotal] = useState(5);
 
-export default function QuizTab({ docId }) {
-  const [stage, setStage] = useState('config') // 'config' | 'quiz' | 'results'
-  const [difficulty, setDifficulty] = useState('medium')
-  const [sourceMode, setSourceMode] = useState('document')
-  const [total, setTotal] = useState(10)
-  const [generating, setGenerating] = useState(false)
-  const [error, setError] = useState('')
+  // In-progress attempt state
+  const [answers, setAnswers] = useState([]);
+  const [current, setCurrent] = useState(0);
+  const [result, setResult] = useState(null); // { score, total, results }
+  const [submitting, setSubmitting] = useState(false);
 
-  const [questions, setQuestions] = useState([])
-  const [current, setCurrent] = useState(0)
-  const [answers, setAnswers] = useState([]) // selectedIndex or null, by question order
+  useEffect(() => {
+    let mounted = true;
+    getQuiz(doc._id)
+      .then((data) => {
+        if (mounted) {
+          setQuiz(data.quiz);
+          setAnswers(new Array(data.quiz.questions.length).fill(-1));
+        }
+      })
+      .catch((err) => mounted && setError(err.message))
+      .finally(() => mounted && setLoading(false));
+    return () => {
+      mounted = false;
+    };
+  }, [doc._id]);
 
-  const [submitting, setSubmitting] = useState(false)
-  const [result, setResult] = useState(null)
+  const startQuiz = (questions) => {
+    setAnswers(new Array(questions.length).fill(-1));
+    setCurrent(0);
+    setResult(null);
+  };
 
   const handleGenerate = async () => {
-    setGenerating(true)
-    setError('')
+    setError("");
+    setGenerating(true);
     try {
-      const res = await generateQuiz(docId, { difficulty, sourceMode, total })
-      const qs = res.data?.quiz?.questions || []
-      setQuestions(qs)
-      setAnswers(new Array(qs.length).fill(null))
-      setCurrent(0)
-      setResult(null)
-      setStage('quiz')
+      const data = await generateQuiz(doc._id, { difficulty, sourceMode, total });
+      setQuiz(data.quiz);
+      setDoc((prev) => ({ ...prev, quiz: data.quiz }));
+      startQuiz(data.quiz.questions);
     } catch (err) {
-      setError(err.response?.data?.error || 'Could not generate a quiz.')
+      setError(err.message);
     } finally {
-      setGenerating(false)
+      setGenerating(false);
     }
-  }
+  };
 
-  const selectAnswer = (questionIndex, optionIndex) => {
+  const selectAnswer = (optionIndex) => {
     setAnswers((prev) => {
-      const next = [...prev]
-      next[questionIndex] = optionIndex
-      return next
-    })
-  }
+      const next = [...prev];
+      next[current] = optionIndex;
+      return next;
+    });
+  };
 
   const handleSubmit = async () => {
-    setSubmitting(true)
+    setSubmitting(true);
+    setError("");
     try {
-      const res = await submitQuiz(docId, answers)
-      setResult(res.data)
-      setStage('results')
-    } catch {
-      // no-op
+      const data = await submitQuizAttempt(doc._id, answers);
+      setResult(data);
+      setQuiz((prev) => ({ ...prev, attempts: data.attempts }));
+      setDoc((prev) => ({ ...prev, quiz: { ...prev.quiz, attempts: data.attempts } }));
+    } catch (err) {
+      setError(err.message);
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
-  }
+  };
 
   const handleRetake = () => {
-    setStage('config')
-    setQuestions([])
-    setAnswers([])
-    setCurrent(0)
-    setResult(null)
-  }
+    startQuiz(quiz.questions);
+  };
 
-  if (stage === 'config') {
+  if (loading) {
     return (
-      <div style={{ maxWidth: 460 }}>
-        <div className="field" style={{ marginBottom: 20 }}>
-          <label>Difficulty</label>
-          <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 2, overflow: 'hidden', marginTop: 6 }}>
-            {DIFFICULTIES.map((d) => (
-              <button
-                key={d}
-                onClick={() => setDifficulty(d)}
-                style={{
-                  padding: '8px 18px',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  textTransform: 'capitalize',
-                  border: 'none',
-                  background: difficulty === d ? 'var(--active)' : 'transparent',
-                  color: difficulty === d ? 'var(--bg-page)' : 'var(--text-secondary)',
-                }}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="field" style={{ marginBottom: 20 }}>
-          <label>Source</label>
-          <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 2, overflow: 'hidden', marginTop: 6 }}>
-            {SOURCES.map((s) => (
-              <button
-                key={s.key}
-                onClick={() => setSourceMode(s.key)}
-                style={{
-                  padding: '8px 18px',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  border: 'none',
-                  background: sourceMode === s.key ? 'var(--active)' : 'transparent',
-                  color: sourceMode === s.key ? 'var(--bg-page)' : 'var(--text-secondary)',
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="field" style={{ marginBottom: 26, maxWidth: 160 }}>
-          <label htmlFor="q-total">Question count</label>
-          <select
-            id="q-total"
-            value={total}
-            onChange={(e) => setTotal(Number(e.target.value))}
-            style={{
-              border: 'none',
-              borderBottom: '1px solid var(--border)',
-              background: 'transparent',
-              padding: '10px 2px',
-              fontSize: 14,
-              color: 'var(--text-primary)',
-              outline: 'none',
-            }}
-          >
-            {TOTAL_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n} questions
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {error && (
-          <div style={{ color: 'var(--danger)', fontSize: 13, marginBottom: 16 }}>{error}</div>
-        )}
-
-        <button className="btn-primary" onClick={handleGenerate} disabled={generating}>
-          {generating ? 'Generating…' : 'Generate quiz'}
-        </button>
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 flex items-center justify-center text-slate-100">
+        <Spinner />
       </div>
-    )
+    );
   }
 
-  if (stage === 'quiz') {
-    const q = questions[current]
-    const options = q.options || []
-    const isLast = current === questions.length - 1
+  const hasQuiz = quiz.questions && quiz.questions.length > 0;
 
+  // --- No quiz yet ---
+  if (!hasQuiz) {
     return (
-      <div style={{ maxWidth: 560 }}>
-        <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 10 }}>
-          Question {current + 1} of {questions.length}
+      <div className="text-slate-100">
+        {error && (
+          <div className="mb-4 bg-red-950/20 border border-red-900/30 text-red-400 text-sm rounded-xl px-4 py-3">
+            {error}
+          </div>
+        )}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center">
+          <div className="w-12 h-12 rounded-xl bg-indigo-950/40 flex items-center justify-center mx-auto mb-3">
+            <QuizIcon className="w-6 h-6 text-indigo-400" />
+          </div>
+          <p className="text-sm font-medium text-slate-200 mb-1">No quiz yet</p>
+          <p className="text-xs text-slate-500 mb-5">Generate a multiple choice quiz from this document.</p>
+          <QuizOptions
+            difficulty={difficulty}
+            setDifficulty={setDifficulty}
+            sourceMode={sourceMode}
+            setSourceMode={setSourceMode}
+            total={total}
+            setTotal={setTotal}
+            disabled={generating}
+          />
+          <button
+            onClick={handleGenerate}
+            disabled={generating}
+            className="mt-5 text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-4 py-2 transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {generating ? "Generating..." : "Generate Quiz"}
+          </button>
         </div>
-        <p className="font-serif" style={{ fontSize: 16, lineHeight: 1.6, marginBottom: 20 }}>
-          {q.question}
+      </div>
+    );
+  }
+
+  // --- Results view ---
+  if (result) {
+    return (
+      <div className="text-slate-100">
+        {error && (
+          <div className="mb-4 bg-red-950/20 border border-red-900/30 text-red-400 text-sm rounded-xl px-4 py-3">
+            {error}
+          </div>
+        )}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-5 text-center">
+          <p className="text-xs font-semibold text-indigo-400 tracking-wide mb-2">QUIZ COMPLETE</p>
+          <p className="text-4xl font-bold text-white mb-1">
+            {result.score} / {result.total}
+          </p>
+          <p className="text-sm text-slate-500 mb-4">Attempt #{result.attemptNumber}</p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              onClick={handleRetake}
+              className="text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-4 py-2 transition-colors cursor-pointer"
+            >
+              Retake Quiz
+            </button>
+            <button
+              onClick={handleGenerate}
+              disabled={generating}
+              className="text-sm font-medium border border-slate-800 hover:border-indigo-800 text-slate-300 hover:text-indigo-400 rounded-xl px-4 py-2 transition-colors disabled:opacity-50 cursor-pointer bg-slate-950/20"
+            >
+              {generating ? "Generating..." : "Generate New Quiz"}
+            </button>
+            <a
+              href={exportQuizUrl(doc._id)}
+              className="flex items-center gap-2 text-sm font-medium border border-slate-800 hover:border-indigo-800 text-slate-300 hover:text-indigo-400 rounded-xl px-4 py-2 transition-colors cursor-pointer bg-slate-950/20"
+            >
+              <DownloadIcon className="w-4 h-4" />
+              Export PDF
+            </a>
+          </div>
+          <div className="mt-5">
+            <QuizOptions
+              difficulty={difficulty}
+              setDifficulty={setDifficulty}
+              sourceMode={sourceMode}
+              setSourceMode={setSourceMode}
+              total={total}
+              setTotal={setTotal}
+              disabled={generating}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          {result.results.map((r, i) => (
+            <div key={i} className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+              <p className="text-sm font-medium text-white mb-3">
+                {i + 1}. {r.question}
+              </p>
+              <div className="flex flex-col gap-2">
+                {r.options.map((opt, oi) => {
+                  const isCorrect = oi === r.correctIndex;
+                  const isSelected = oi === r.selected;
+                  let cls = "border-slate-800 text-slate-300 bg-slate-950/10";
+                  if (isCorrect) cls = "border-emerald-900 bg-emerald-950/30 text-emerald-400";
+                  else if (isSelected && !isCorrect) cls = "border-red-900 bg-red-950/30 text-red-400";
+                  return (
+                    <div key={oi} className={`flex items-center justify-between border rounded-xl px-3 py-2 text-sm ${cls}`}>
+                      <span>{opt}</span>
+                      {isCorrect && <CheckIcon className="w-4 h-4 text-emerald-400 flex-shrink-0" />}
+                      {isSelected && !isCorrect && <XIcon className="w-4 h-4 text-red-400 flex-shrink-0" />}
+                    </div>
+                  );
+                })}
+              </div>
+              {r.selected === -1 && (
+                <p className="text-xs text-slate-500 mt-2">You skipped this question.</p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {quiz.attempts.length > 0 && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 mt-5">
+            <p className="text-sm font-semibold text-slate-300 mb-3">Attempt History</p>
+            <div className="flex flex-col gap-2">
+              {quiz.attempts.map((a) => (
+                <div key={a.attemptNumber} className="flex items-center justify-between text-sm">
+                  <span className="text-slate-500">Attempt #{a.attemptNumber}</span>
+                  <span className="font-medium text-slate-200">
+                    {a.score} / {a.total}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // --- In-progress quiz ---
+  const q = quiz.questions[current];
+  const allAnswered = answers.every((a) => a !== -1);
+  const isLast = current === quiz.questions.length - 1;
+
+  return (
+    <div className="text-slate-100">
+      {error && (
+        <div className="mb-4 bg-red-950/20 border border-red-900/30 text-red-400 text-sm rounded-xl px-4 py-3">
+          {error}
+        </div>
+      )}
+
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-4">
+        <p className="text-sm font-medium text-slate-400">
+          Question {current + 1} of {quiz.questions.length}
         </p>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 26 }}>
-          {options.map((opt, i) => {
-            const selected = answers[current] === i
-            return (
-              <button
-                key={i}
-                onClick={() => selectAnswer(current, i)}
-                className="quiz-option"
-                style={{
-                  textAlign: 'left',
-                  width: '100%',
-                  padding: '12px 16px',
-                  fontSize: 14,
-                  border: '1px solid var(--border)',
-                  borderRadius: 2,
-                  background: selected ? 'var(--active)' : 'transparent',
-                  color: selected ? 'var(--bg-page)' : 'var(--text-primary)',
-                }}
-              >
-                <strong style={{ marginRight: 8 }}>{String.fromCharCode(65 + i)}.</strong>
-                {opt}
-              </button>
-            )
-          })}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <QuizOptions
+            difficulty={difficulty}
+            setDifficulty={setDifficulty}
+            sourceMode={sourceMode}
+            setSourceMode={setSourceMode}
+            total={total}
+            setTotal={setTotal}
+            disabled={generating}
+            compact
+          />
+          <button
+            onClick={handleGenerate}
+            disabled={generating}
+            className="text-sm font-medium border border-slate-800 hover:border-indigo-800 text-slate-300 hover:text-indigo-400 rounded-xl px-3 py-1.5 transition-colors disabled:opacity-50 cursor-pointer bg-slate-900"
+          >
+            {generating ? "Generating..." : "New Quiz"}
+          </button>
+          <a
+            href={exportQuizUrl(doc._id)}
+            className="flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-800 rounded-xl px-3 py-1.5 transition-colors cursor-pointer bg-slate-900"
+          >
+            <DownloadIcon className="w-4 h-4" />
+            Export PDF
+          </a>
         </div>
-        <style>{`
-          .quiz-option:hover { background: var(--hover-bg); }
-        `}</style>
+      </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div className="flex gap-1.5 mb-5">
+        {quiz.questions.map((_, i) => (
+          <button
+            key={i}
+            onClick={() => setCurrent(i)}
+            className={`flex-1 h-1.5 rounded-full transition-colors cursor-pointer ${
+              i === current ? "bg-indigo-500" : answers[i] !== -1 ? "bg-indigo-800/60" : "bg-slate-800"
+            }`}
+          />
+        ))}
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <p className="text-base font-medium text-white mb-5">{q.question}</p>
+
+        <div className="flex flex-col gap-2.5">
+          {q.options.map((opt, oi) => (
+            <button
+              key={oi}
+              onClick={() => selectAnswer(oi)}
+              className={`text-left border rounded-xl px-4 py-3 text-sm transition-colors ${
+                answers[current] === oi
+                  ? "border-indigo-700 bg-indigo-950/40 text-indigo-300 font-medium"
+                  : "border-slate-800 text-slate-300 hover:border-indigo-800/60 hover:bg-slate-950 bg-slate-950/20 cursor-pointer"
+              }`}
+            >
+              {opt}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between mt-6">
           <button
             onClick={() => setCurrent((c) => Math.max(0, c - 1))}
             disabled={current === 0}
-            style={{ background: 'none', border: 'none', fontSize: 14, color: current === 0 ? 'var(--text-muted)' : 'var(--text-primary)' }}
+            className="text-sm font-medium text-slate-400 hover:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
-            ← Prev
+            Previous
           </button>
+
           {isLast ? (
-            <button className="btn-primary" onClick={handleSubmit} disabled={submitting}>
-              {submitting ? 'Submitting…' : 'Submit'}
+            <button
+              onClick={handleSubmit}
+              disabled={!allAnswered || submitting}
+              className="text-sm font-medium bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-white rounded-xl px-5 py-2.5 transition-colors cursor-pointer"
+            >
+              {submitting ? "Submitting..." : "Submit Quiz"}
             </button>
           ) : (
             <button
-              onClick={() => setCurrent((c) => Math.min(questions.length - 1, c + 1))}
-              style={{ background: 'none', border: 'none', fontSize: 14, color: 'var(--text-primary)' }}
+              onClick={() => setCurrent((c) => Math.min(quiz.questions.length - 1, c + 1))}
+              className="text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-5 py-2.5 transition-colors cursor-pointer"
             >
-              Next →
+              Next
             </button>
           )}
         </div>
-      </div>
-    )
-  }
 
-  // results
-  const score = result?.score ?? 0
-  const total_ = result?.total ?? questions.length
-  const pct = total_ ? Math.round((score / total_) * 100) : 0
-  const results = result?.results || []
-
-  return (
-    <div style={{ maxWidth: 640 }}>
-      <div style={{ textAlign: 'center', marginBottom: 28 }}>
-        <div className="font-serif" style={{ fontSize: 44, fontWeight: 700 }}>
-          {score} / {total_}
-        </div>
-        <span
-          style={{
-            display: 'inline-block',
-            marginTop: 8,
-            fontSize: 12,
-            fontWeight: 700,
-            padding: '5px 12px',
-            borderRadius: 2,
-            border: `1px solid ${pct >= 60 ? 'var(--success)' : 'var(--danger)'}`,
-            color: pct >= 60 ? 'var(--success)' : 'var(--danger)',
-          }}
-        >
-          {pct}%
-        </span>
-      </div>
-
-      <div style={{ border: '1px solid var(--border)', borderRadius: 3, marginBottom: 24 }}>
-        {results.map((r, i) => (
-          <div
-            key={i}
-            style={{
-              padding: '14px 18px',
-              borderBottom: i === results.length - 1 ? 'none' : '1px solid var(--row-divider)',
-            }}
-          >
-            <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 6 }}>{r.question}</div>
-            <div style={{ fontSize: 13, color: r.correct ? 'var(--success)' : 'var(--danger)' }}>
-              Your answer: {r.selected != null && r.selected >= 0 ? r.options[r.selected] : '—'}
-            </div>
-            {!r.correct && (
-              <div style={{ fontSize: 13, color: 'var(--success)' }}>
-                Correct answer: {r.options[r.correctIndex]}
-              </div>
-            )}
-          </div>
-        ))}
-        {results.length === 0 && (
-          <div style={{ padding: '16px 18px', color: 'var(--text-muted)', fontSize: 13 }}>
-            No detailed breakdown available.
-          </div>
+        {!allAnswered && isLast && (
+          <p className="text-xs text-slate-500 mt-3 text-right">Answer all questions to submit.</p>
         )}
       </div>
-
-      <button className="btn-secondary" onClick={handleRetake}>
-        Retake quiz
-      </button>
     </div>
-  )
+  );
+}
+
+function QuizOptions({ difficulty, setDifficulty, sourceMode, setSourceMode, total, setTotal, disabled, compact = false }) {
+  const difficulties = ["easy", "medium", "hard"];
+  const totals = [5, 10, 15, 20];
+  const wrapperClass = compact
+    ? "flex flex-col sm:flex-row sm:items-center gap-2"
+    : "mx-auto flex max-w-2xl flex-col items-center gap-3";
+
+  return (
+    <div className={wrapperClass}>
+      <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+        {difficulties.map((level) => (
+          <button
+            key={level}
+            type="button"
+            onClick={() => setDifficulty(level)}
+            disabled={disabled}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors cursor-pointer ${
+              difficulty === level
+                ? "bg-slate-900 text-indigo-400 shadow-sm"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {level}
+          </button>
+        ))}
+      </div>
+      <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+        {totals.map((count) => (
+          <button
+            key={count}
+            type="button"
+            onClick={() => setTotal(count)}
+            disabled={disabled}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              total === count
+                ? "bg-slate-900 text-indigo-400 shadow-sm"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {count}
+          </button>
+        ))}
+      </div>
+      <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+        <button
+          type="button"
+          onClick={() => setSourceMode("document")}
+          disabled={disabled}
+          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+            sourceMode === "document"
+              ? "bg-slate-900 text-indigo-400 shadow-sm"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          PDF only
+        </button>
+        <button
+          type="button"
+          onClick={() => setSourceMode("document_internet")}
+          disabled={disabled}
+          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+            sourceMode === "document_internet"
+              ? "bg-slate-900 text-indigo-400 shadow-sm"
+              : "text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          PDF + Internet
+        </button>
+      </div>
+    </div>
+  );
 }

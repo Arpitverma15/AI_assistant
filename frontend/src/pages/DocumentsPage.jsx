@@ -1,438 +1,370 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Folder, FileText, Eye, Trash2, X, Upload } from 'lucide-react'
-import PageShell from '../components/shared/PageShell.jsx'
-import UploadModal from '../components/shared/UploadModal.jsx'
-import { getFolders, createFolder, deleteFolder, getDocs, deleteDoc, getDoc } from '../api'
-
-function formatDate(ts) {
-  if (!ts) return ''
-  return new Date(ts).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
-function joinPath(parentPath, name) {
-  const base = parentPath === '/' ? '' : parentPath
-  return `${base}/${name}`
-}
-
-function crumbsFor(path) {
-  const parts = path.split('/').filter(Boolean)
-  const crumbs = [{ label: 'All documents', path: '/' }]
-  let cursor = ''
-  for (const part of parts) {
-    cursor += `/${part}`
-    crumbs.push({ label: part, path: cursor })
-  }
-  return crumbs
-}
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import TopBar from "../components/TopBar";
+import UploadModal from "../components/UploadModal";
+import { BackIcon, DocIcon, FolderIcon } from "../components/Icons";
+import { listDocuments, listFolders, createFolder, deleteDocument, deleteFolder } from "../services/api";
 
 export default function DocumentsPage() {
-  const navigate = useNavigate()
-  const [currentPath, setCurrentPath] = useState('/')
-  const [folders, setFolders] = useState([])
-  const [newFolderName, setNewFolderName] = useState('')
-  const [creatingFolder, setCreatingFolder] = useState(false)
+  const [documents, setDocuments] = useState([]);
+  const [folders, setFolders] = useState([]);
+  const [currentPath, setCurrentPath] = useState("/");
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showUpload, setShowUpload] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [deletingPath, setDeletingPath] = useState(null);
+  const navigate = useNavigate();
+  const sentinelRef = useRef(null);
 
-  const [docs, setDocs] = useState([])
-  const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(true)
-  const [loadingDocs, setLoadingDocs] = useState(false)
+  const loadDocuments = useCallback(async (pageToLoad, path) => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await listDocuments(pageToLoad, 10, path);
+      setDocuments((prev) =>
+        pageToLoad === 1 ? data.documents : [...prev, ...data.documents]
+      );
+      setHasMore(data.hasMore);
+      setPage(pageToLoad);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const [showUpload, setShowUpload] = useState(false)
-  const [previewDoc, setPreviewDoc] = useState(null)
-  const [previewSrc, setPreviewSrc] = useState(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-
-  const sentinelRef = useRef(null)
-
-  const loadFolders = useCallback((path) => {
-    getFolders(path)
-      .then((res) => setFolders(res.data?.folders || []))
-      .catch(() => setFolders([]))
-  }, [])
-
-  useEffect(() => {
-    loadFolders(currentPath)
-  }, [currentPath, loadFolders])
-
-  const loadDocs = useCallback((pageNum, folderPath, replace) => {
-    setLoadingDocs(true)
-    getDocs({ page: pageNum, limit: 20, folderPath })
-      .then((res) => {
-        const results = res.data?.documents || []
-        setDocs((prev) => (replace ? results : [...prev, ...results]))
-        setHasMore(Boolean(res.data?.hasMore))
-      })
-      .catch(() => {
-        if (replace) setDocs([])
-        setHasMore(false)
-      })
-      .finally(() => setLoadingDocs(false))
-  }, [])
+  const loadFolders = useCallback(async (path) => {
+    try {
+      const data = await listFolders(path);
+      setFolders(data.folders || []);
+    } catch (err) {
+      console.error("Error loading folders:", err);
+    }
+  }, []);
 
   useEffect(() => {
-    setPage(1)
-    loadDocs(1, currentPath, true)
-  }, [currentPath, loadDocs])
+    loadDocuments(1, currentPath);
+    loadFolders(currentPath);
+  }, [currentPath, loadDocuments, loadFolders]);
 
-  // Infinite scroll
   useEffect(() => {
-    const el = sentinelRef.current
-    if (!el) return
+    if (!sentinelRef.current) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loadingDocs) {
-          setPage((p) => {
-            const next = p + 1
-            loadDocs(next, currentPath, false)
-            return next
-          })
+        if (entries[0].isIntersecting && hasMore && !loading) {
+          loadDocuments(page + 1, currentPath);
         }
       },
-      { threshold: 0.1 }
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasMore, loadingDocs, currentPath, loadDocs])
+      { rootMargin: "200px" }
+    );
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, loading, page, loadDocuments, currentPath]);
 
   const handleCreateFolder = async () => {
-    const name = newFolderName.trim()
-    if (!name) return
-    setCreatingFolder(true)
+    const name = newFolderName.trim();
+    if (!name) return;
+    setCreatingFolder(true);
+    const path = currentPath === "/" ? `/${name}` : `${currentPath}/${name}`;
     try {
-      await createFolder(joinPath(currentPath, name))
-      setNewFolderName('')
-      loadFolders(currentPath)
-    } catch {
-      // no-op, keep it simple in UI
+      await createFolder(path);
+      setNewFolderName("");
+      loadFolders(currentPath);
+    } catch (err) {
+      setError(err.message);
     } finally {
-      setCreatingFolder(false)
+      setCreatingFolder(false);
     }
-  }
+  };
 
-  const handleDeleteFolder = async (path, e) => {
-    e.stopPropagation()
+  const handleEnterFolder = (folderPath) => {
+    setCurrentPath(folderPath);
+    setPage(1);
+    setDocuments([]);
+  };
+
+  const handleUploaded = () => {
+    setShowUpload(false);
+    loadDocuments(1, currentPath);
+  };
+
+  const handleDelete = async (id) => {
+    if (!confirm("Delete this document and all its data?")) return;
     try {
-      await deleteFolder(path)
-      loadFolders(currentPath)
-    } catch {
-      // no-op
+      await deleteDocument(id);
+      setDocuments((prev) => prev.filter((d) => d._id !== id));
+    } catch (err) {
+      setError(err.message);
     }
-  }
+  };
 
-  const handleDeleteDoc = async (id) => {
+  const handleDeleteFolder = async (path) => {
+    if (!confirm("Delete this folder and ALL documents inside? This cannot be undone!")) return;
+    setDeletingPath(path);
     try {
-      await deleteDoc(id)
-      setDocs((prev) => prev.filter((d) => d._id !== id))
-    } catch {
-      // no-op
-    }
-  }
-
-  const openPreview = async (doc) => {
-    setPreviewDoc(doc)
-    setPreviewLoading(true)
-    setPreviewSrc(null)
-    try {
-      const res = await getDoc(doc._id)
-      const full = res.data?.document
-      if (full?.pdfBase64) {
-        setPreviewSrc(`data:${full.mimeType || 'application/pdf'};base64,${full.pdfBase64}`)
-      }
-    } catch {
-      setPreviewSrc(null)
+      await deleteFolder(path);
+      setFolders((prev) => prev.filter((f) => f.path !== path));
+      loadFolders(currentPath);
+    } catch (err) {
+      setError(err.message);
     } finally {
-      setPreviewLoading(false)
+      setDeletingPath(null);
     }
-  }
+  };
 
-  const closePreview = () => {
-    setPreviewDoc(null)
-    setPreviewSrc(null)
-  }
+  const handleGoBack = () => {
+    if (currentPath === "/") return;
+    const parts = currentPath.split("/").filter(Boolean);
+    parts.pop();
+    const newPath = parts.length ? `/${parts.join("/")}` : "/";
+    setCurrentPath(newPath);
+  };
+
+  const breadcrumb = currentPath.split("/").filter(Boolean);
+  const isRoot = currentPath === "/";
 
   return (
-    <PageShell title="Documents" subtitle="Your uploaded PDFs, organized by folder">
-      {/* Action bar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: 24,
-          flexWrap: 'wrap',
-          marginBottom: 24,
-        }}
-      >
-        <div className="field" style={{ minWidth: 220 }}>
-          <label htmlFor="new-folder">New folder</label>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end' }}>
+    <div className="animate-fade-in text-slate-100">
+      <TopBar
+        title={isRoot ? "Documents" : breadcrumb[breadcrumb.length - 1]}
+        subtitle={isRoot ? "Organize your learning materials in folders" : currentPath}
+      />
+
+      <div className="px-8 pb-10">
+        {!isRoot && (
+          <button
+            onClick={handleGoBack}
+            className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-indigo-400 mb-5 transition-colors cursor-pointer"
+          >
+            <BackIcon className="w-4 h-4" />
+            Back to {breadcrumb.length > 1 ? breadcrumb[breadcrumb.length - 2] : "All Folders"}
+          </button>
+        )}
+
+        {/* Create Folder */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-8 shadow-sm">
+          <label className="text-slate-200 text-sm font-medium mb-2.5 block">
+            {isRoot ? "Create New Subject / Folder" : "Create Subfolder"}
+          </label>
+          <div className="flex gap-3">
             <input
-              id="new-folder"
-              placeholder="Folder name"
+              type="text"
+              placeholder={isRoot ? "e.g., Mathematics, Physics, Data Science..." : "e.g., Books, Tutorials, PYQs..."}
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreateFolder()}
-              style={{ flex: 1 }}
+              onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
+              className="flex-1 px-4 py-2 bg-slate-950 border border-slate-800 rounded-lg text-slate-200 text-sm placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
             />
             <button
-              className="btn-secondary"
               onClick={handleCreateFolder}
               disabled={creatingFolder || !newFolderName.trim()}
+              className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Create
+              {creatingFolder ? "Creating..." : "Create"}
             </button>
           </div>
         </div>
 
-        <button
-          className="btn-primary"
-          onClick={() => setShowUpload(true)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
-        >
-          <Upload size={15} />
-          Upload
-        </button>
-      </div>
-
-      {/* Breadcrumb */}
-      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>
-        {crumbsFor(currentPath).map((c, i, arr) => (
-          <span key={c.path}>
-            <span
-              onClick={() => setCurrentPath(c.path)}
-              style={{
-                cursor: 'pointer',
-                color: i === arr.length - 1 ? 'var(--text-primary)' : 'var(--text-muted)',
-                fontWeight: i === arr.length - 1 ? 600 : 400,
-                textDecoration: i === arr.length - 1 ? 'none' : 'underline',
-              }}
-            >
-              {c.label}
-            </span>
-            {i < arr.length - 1 && <span> &gt; </span>}
-          </span>
-        ))}
-      </div>
-
-      {/* Folder grid */}
-      {folders.length > 0 && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-            gap: 12,
-            marginBottom: 28,
-          }}
-        >
-          {folders.map((f) => (
-            <div
-              key={f._id || f.path}
-              onClick={() => setCurrentPath(f.path)}
-              style={{
-                position: 'relative',
-                border: '1px solid var(--border)',
-                borderRadius: 3,
-                padding: '16px 14px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                background: 'transparent',
-              }}
-              className="folder-card"
-            >
-              <Folder size={18} color="var(--text-secondary)" />
-              <span
-                style={{
-                  fontSize: 14,
-                  fontWeight: 500,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {f.name}
+        {/* Folders Grid */}
+        {folders.length > 0 && (
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold text-white tracking-tight">
+                {isRoot ? "Your Folders" : "Subfolders"}
+              </h2>
+              <span className="text-xs text-slate-400 font-medium">
+                {folders.length} {folders.length === 1 ? "folder" : "folders"}
               </span>
-              <button
-                onClick={(e) => handleDeleteFolder(f.path, e)}
-                className="folder-delete"
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  padding: 3,
-                  display: 'none',
-                }}
-              >
-                <X size={13} />
-              </button>
             </div>
-          ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {folders.map((folder) => (
+                <FolderCard
+                  key={folder.path}
+                  folder={folder}
+                  isRoot={isRoot}
+                  deleting={deletingPath === folder.path}
+                  onOpen={() => handleEnterFolder(folder.path)}
+                  onDelete={() => handleDeleteFolder(folder.path)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Documents */}
+        {documents.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-lg font-bold text-white mb-4">
+              {isRoot ? "Documents at Root" : "Documents"}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {documents.map((doc) => (
+                <DocumentCard
+                  key={doc._id}
+                  doc={doc}
+                  onOpen={() => navigate(`/documents/${doc._id}`)}
+                  onDelete={() => handleDelete(doc._id)}
+                />
+              ))}
+            </div>
+            <div ref={sentinelRef} className="h-10" />
+          </div>
+        )}
+
+        {/* Empty state */}
+        {documents.length === 0 && folders.length === 0 && !loading && (
+          <div className="text-center py-16 bg-slate-900 border border-slate-800 rounded-xl">
+            <div className="w-12 h-12 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-center mx-auto mb-4 text-slate-400">
+              <FolderIcon className="w-6 h-6" />
+            </div>
+            <p className="text-slate-300 font-medium mb-1.5">No folders or documents yet</p>
+            <p className="text-slate-500 text-sm mb-6">Create a folder or upload a study document to get started</p>
+            <button onClick={() => setShowUpload(true)} className="btn-primary">
+              Upload PDF
+            </button>
+          </div>
+        )}
+
+        {loading && (
+          <div className="flex items-center justify-center py-8 gap-2 text-slate-500">
+            <Spinner className="w-5 h-5" />
+            Loading...
+          </div>
+        )}
+
+        {/* Upload FAB */}
+        {(folders.length > 0 || documents.length > 0) && (
+          <button
+            onClick={() => setShowUpload(true)}
+            className="fixed bottom-8 right-8 btn-primary flex items-center gap-2 shadow-lg shadow-black/40 z-20"
+          >
+            <UploadIcon className="w-5 h-5" />
+            Upload PDF
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <div className="fixed bottom-4 right-4 bg-red-500 text-white px-5 py-3 rounded-xl shadow-lg z-50 flex items-center gap-2 max-w-sm">
+          <span className="flex-shrink-0">⚠</span>
+          <span className="text-sm">{error}</span>
+          <button onClick={() => setError("")} className="ml-2 opacity-70 hover:opacity-100">✕</button>
         </div>
       )}
-
-      <style>{`
-        .folder-card:hover .folder-delete { display: flex !important; }
-        .folder-delete:hover { color: var(--danger) !important; }
-        .doc-row:hover .doc-actions { opacity: 1; }
-      `}</style>
-
-      {/* Document list */}
-      <div style={{ border: '1px solid var(--border)', borderRadius: 3 }}>
-        {docs.length === 0 && !loadingDocs && (
-          <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
-            No documents yet. Upload a PDF to get started.
-          </div>
-        )}
-        {docs.map((doc, i) => (
-          <div
-            key={doc._id}
-            className="doc-row"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              padding: '14px 18px',
-              borderBottom: i === docs.length - 1 ? 'none' : '1px solid var(--row-divider)',
-            }}
-          >
-            <FileText size={18} color="var(--text-secondary)" />
-            <div
-              onClick={() => navigate(`/documents/${doc._id}`)}
-              style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}
-            >
-              <div
-                style={{
-                  fontSize: 14,
-                  fontWeight: 500,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {doc.name || 'Untitled document'}
-              </div>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-              {formatDate(doc.createdAt)}
-            </div>
-            <div className="doc-actions" style={{ display: 'flex', gap: 6, opacity: 0.7 }}>
-              <button
-                onClick={() => openPreview(doc)}
-                title="Preview"
-                style={{
-                  background: 'none',
-                  border: '1px solid var(--border)',
-                  borderRadius: 2,
-                  padding: 6,
-                  display: 'flex',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <Eye size={14} />
-              </button>
-              <button
-                onClick={() => handleDeleteDoc(doc._id)}
-                title="Delete"
-                style={{
-                  background: 'none',
-                  border: '1px solid var(--border)',
-                  borderRadius: 2,
-                  padding: 6,
-                  display: 'flex',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          </div>
-        ))}
-        <div ref={sentinelRef} style={{ height: 1 }} />
-        {loadingDocs && (
-          <div style={{ padding: '14px 18px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-            Loading…
-          </div>
-        )}
-      </div>
 
       {showUpload && (
         <UploadModal
-          folders={folders}
-          defaultFolderPath={currentPath}
           onClose={() => setShowUpload(false)}
-          onUploaded={() => {
-            setPage(1)
-            loadDocs(1, currentPath, true)
-          }}
+          onUploaded={handleUploaded}
+          folderPath={currentPath}
         />
       )}
+    </div>
+  );
+}
 
-      {previewDoc && (
-        <div
-          onClick={closePreview}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(28, 27, 26, 0.32)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100,
-            padding: 24,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: 760,
-              height: '85vh',
-              background: 'var(--bg-page)',
-              border: '1px solid var(--text-primary)',
-              borderRadius: 3,
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '14px 18px',
-                borderBottom: '1px solid var(--border)',
-              }}
-            >
-              <span style={{ fontSize: 14, fontWeight: 600 }}>
-                {previewDoc.name || 'Preview'}
-              </span>
-              <button
-                onClick={closePreview}
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', display: 'flex' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div style={{ flex: 1, padding: 0 }}>
-              {previewLoading && (
-                <div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 14 }}>Loading preview…</div>
-              )}
-              {!previewLoading && previewSrc && (
-                <iframe title="Document preview" src={previewSrc} style={{ width: '100%', height: '100%', border: 'none' }} />
-              )}
-              {!previewLoading && !previewSrc && (
-                <div style={{ padding: 24, color: 'var(--text-muted)', fontSize: 14 }}>
-                  Preview unavailable for this document.
-                </div>
-              )}
-            </div>
+function FolderCard({ folder, deleting, onOpen, onDelete }) {
+  return (
+    <div className="folder-card relative bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-4 transition-all duration-150 shadow-sm group">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onOpen}
+        onKeyDown={(e) => e.key === "Enter" && onOpen()}
+        className="w-full flex flex-col justify-between h-28 cursor-pointer select-none"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="w-9 h-9 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+            <FolderIcon className="w-5 h-5" />
           </div>
+          <span className="text-[11px] font-medium text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded border border-slate-700/60">
+            Folder
+          </span>
         </div>
-      )}
-    </PageShell>
-  )
+        
+        <div>
+          <div className="font-semibold text-slate-100 text-sm truncate tracking-tight">{folder.name}</div>
+          <p className="text-xs text-slate-500 mt-0.5">Click to view contents</p>
+        </div>
+      </div>
+      
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onDelete(); }}
+        disabled={deleting}
+        className="absolute top-3 right-3 z-10 bg-slate-800 hover:bg-red-950/60 text-slate-400 hover:text-red-400 rounded-lg w-7 h-7 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all border border-slate-700 hover:border-red-900/40 disabled:opacity-50 cursor-pointer shadow-sm"
+        title="Delete folder"
+      >
+        {deleting ? <Spinner className="w-3.5 h-3.5" /> : <TrashIcon className="w-3.5 h-3.5" />}
+      </button>
+    </div>
+  );
+}
+
+function DocumentCard({ doc, onOpen, onDelete }) {
+  return (
+    <div className="group bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-4 shadow-sm transition-all duration-150">
+      <div className="flex items-start justify-between mb-3">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={onOpen}
+          onKeyDown={(e) => e.key === "Enter" && onOpen()}
+          className="w-9 h-9 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 cursor-pointer"
+        >
+          <DocIcon className="w-5 h-5" />
+        </div>
+        <button
+          type="button"
+          onClick={onDelete}
+          className="text-slate-500 hover:text-red-400 hover:bg-slate-800 rounded-lg p-1.5 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
+          title="Delete document"
+        >
+          <TrashIcon className="w-4 h-4" />
+        </button>
+      </div>
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onOpen}
+        onKeyDown={(e) => e.key === "Enter" && onOpen()}
+        className="cursor-pointer"
+      >
+        <div className="font-semibold text-slate-100 text-sm truncate tracking-tight">{doc.name}</div>
+        <div className="text-xs text-slate-400 mt-1">
+          {doc.flashcardCount > 0 && `${doc.flashcardCount} cards · `}
+          {new Date(doc.createdAt).toLocaleDateString()}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TrashIcon(props) {
+  return (
+    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+    </svg>
+  );
+}
+
+function UploadIcon(props) {
+  return (
+    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+    </svg>
+  );
+}
+
+function Spinner(props) {
+  return (
+    <svg {...props} className={`animate-spin ${props.className || ""}`} fill="none" viewBox="0 0 24 24">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+    </svg>
+  );
 }

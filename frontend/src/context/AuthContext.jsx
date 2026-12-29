@@ -1,74 +1,87 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react'
-import * as api from '../api'
+import { createContext, useContext, useState, useEffect } from "react";
 
-const AuthContext = createContext(null)
+const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(() => localStorage.getItem('token'))
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(localStorage.getItem("rankup_token"));
+  const [loading, setLoading] = useState(true);
 
-  // Hydrate user from an existing token on first load
+  // We define getMe inline or import it dynamically to avoid circular dependencies with api.js
   useEffect(() => {
-    const existingToken = localStorage.getItem('token')
-    if (!existingToken) {
-      setLoading(false)
-      return
+    const fetchUser = async () => {
+      if (!token) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      try {
+        const BASE_URL = import.meta.env.VITE_API_URL || "/api";
+        const response = await fetch(`${BASE_URL}/auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (!response.ok) {
+          throw new Error("Failed to fetch user");
+        }
+        const data = await response.json();
+        setUser(data.user);
+      } catch (err) {
+        console.error("Fetch profile failed:", err.message);
+        localStorage.removeItem("rankup_token");
+        setToken(null);
+        setUser(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUser();
+  }, [token]);
+
+  const authenticate = async (endpoint, body, fallbackError) => {
+    const BASE_URL = import.meta.env.VITE_API_URL || "/api";
+    const response = await fetch(`${BASE_URL}${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || fallbackError);
     }
-    api
-      .getMe()
-      .then((res) => {
-        setUser(res.data.user ?? res.data)
-        setToken(existingToken)
-      })
-      .catch(() => {
-        localStorage.removeItem('token')
-        setToken(null)
-        setUser(null)
-      })
-      .finally(() => setLoading(false))
-  }, [])
+    localStorage.setItem("rankup_token", data.token);
+    setToken(data.token);
+    setUser(data.user);
+    return data.user;
+  };
 
-  const login = useCallback(async (email, password) => {
-    const res = await api.login(email, password)
-    const { token: newToken, user: loggedInUser } = res.data
-    localStorage.setItem('token', newToken)
-    setToken(newToken)
-    setUser(loggedInUser)
-    return loggedInUser
-  }, [])
+  const login = (email, password) =>
+    authenticate("/auth/login", { email, password }, "Login failed");
 
-  const register = useCallback(async (name, email, password) => {
-    const res = await api.register(name, email, password)
-    const { token: newToken, user: newUser } = res.data
-    localStorage.setItem('token', newToken)
-    setToken(newToken)
-    setUser(newUser)
-    return newUser
-  }, [])
+  const register = (name, email, password) =>
+    authenticate("/auth/register", { name, email, password }, "Registration failed");
 
-  const loginWithGoogle = useCallback(async (credential) => {
-    const res = await api.googleLogin(credential)
-    const { token: newToken, user: loggedInUser } = res.data
-    localStorage.setItem('token', newToken)
-    setToken(newToken)
-    setUser(loggedInUser)
-    return loggedInUser
-  }, [])
+  const googleLogin = (credential) =>
+    authenticate("/auth/google", { credential }, "Google login failed");
 
-  const logout = useCallback(() => {
-    localStorage.removeItem('token')
-    setToken(null)
-    setUser(null)
-  }, [])
+  const logout = () => {
+    localStorage.removeItem("rankup_token");
+    setToken(null);
+    setUser(null);
+  };
 
-  const value = { user, token, login, register, loginWithGoogle, logout, loading, setUser }
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, googleLogin, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within an AuthProvider')
-  return ctx
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
 }

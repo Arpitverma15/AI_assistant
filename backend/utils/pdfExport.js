@@ -2,6 +2,10 @@ import PDFDocument from "pdfkit";
 
 const PAGE_MARGIN = 50;
 
+export function sanitizeFilename(name) {
+  return name.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 80) || "document";
+}
+
 export function buildFlashcardsPdf(documentName, flashcards) {
   const doc = new PDFDocument({ margin: PAGE_MARGIN });
 

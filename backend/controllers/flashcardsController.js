@@ -1,7 +1,7 @@
 import Document from "../models/Document.js";
 import Activity from "../models/Activity.js";
-import { callGroq, extractTextFromPdf, parseJsonResponse } from "../utils/groq.js";
-import { buildFlashcardsPdf } from "../utils/pdfExport.js";
+import { callGroq, parseJsonResponse } from "../utils/groq.js";
+import { buildFlashcardsPdf, sanitizeFilename } from "../utils/pdfExport.js";
 
 const FLASHCARDS_PER_GENERATION = 5;
 const FLASHCARDS_MAX = 30;
@@ -33,8 +33,8 @@ export const generateFlashcards = async (req, res) => {
             .join("\n")}`
         : "";
 
-    // Extract PDF text for context
-    const pdfText = await extractTextFromPdf(doc.pdfBase64);
+    // PDF text for context
+    const pdfText = doc.extractedText || "";
 
     const systemPrompt = `You are an expert study assistant. Here is the text content extracted from the uploaded PDF document:
 ---
@@ -123,7 +123,3 @@ export const exportFlashcards = async (req, res) => {
     res.status(500).json({ error: "Failed to export flashcards." });
   }
 };
-
-function sanitizeFilename(name) {
-  return name.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 80) || "document";
-}

@@ -1,149 +1,133 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { getDoc, renameDoc } from '../api'
-import ChatTab from '../components/document/ChatTab.jsx'
-import SummaryTab from '../components/document/SummaryTab.jsx'
-import FlashcardsTab from '../components/document/FlashcardsTab.jsx'
-import QuizTab from '../components/document/QuizTab.jsx'
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { getDocument, renameDocument } from "../services/api";
+import ChatTab from "../components/document/ChatTab";
+import SummaryTab from "../components/document/SummaryTab";
+import FlashcardsTab from "../components/document/FlashcardsTab";
+import QuizTab from "../components/document/QuizTab";
+import { BackIcon } from "../components/Icons";
 
-const TABS = [
-  { key: 'chat', label: 'Chat' },
-  { key: 'summary', label: 'Summary' },
-  { key: 'flashcards', label: 'Flashcards' },
-  { key: 'quizzes', label: 'Quizzes' },
-]
+const TABS = ["Chat", "Summary", "Flashcards", "Quizzes"];
 
 export default function DocumentWorkspacePage() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const [doc, setDoc] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState('chat')
-  const [renaming, setRenaming] = useState(false)
-  const [titleInput, setTitleInput] = useState('')
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [doc, setDoc] = useState(null);
+  const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState("Chat");
+  const [renaming, setRenaming] = useState(false);
+  const [nameValue, setNameValue] = useState("");
 
   useEffect(() => {
-    setLoading(true)
-    getDoc(id)
-      .then((res) => {
-        const d = res.data?.document
-        setDoc(d)
-        setTitleInput(d?.name || '')
+    let mounted = true;
+    getDocument(id)
+      .then((data) => {
+        if (mounted) {
+          setDoc(data.document);
+          setNameValue(data.document.name);
+        }
       })
-      .catch(() => setDoc(null))
-      .finally(() => setLoading(false))
-  }, [id])
+      .catch((err) => mounted && setError(err.message));
+    return () => {
+      mounted = false;
+    };
+  }, [id]);
 
-  const commitRename = async () => {
-    setRenaming(false)
-    const trimmed = titleInput.trim()
-    if (!trimmed || trimmed === doc?.name) return
+  const submitRename = async () => {
+    const name = nameValue.trim();
+    setRenaming(false);
+    if (!name || !doc || name === doc.name) return;
     try {
-      await renameDoc(id, trimmed)
-      setDoc((prev) => ({ ...prev, name: trimmed }))
-    } catch {
-      setTitleInput(doc?.name || '')
+      const data = await renameDocument(id, name);
+      setDoc((prev) => ({ ...prev, name: data.document.name }));
+    } catch (err) {
+      setError(err.message);
     }
+  };
+
+  if (error) {
+    return (
+      <div className="px-8 py-6">
+        <p className="text-red-500 text-sm">{error}</p>
+        <button onClick={() => navigate("/documents")} className="mt-3 text-sm text-indigo-400 hover:underline">
+          ← Back to Documents
+        </button>
+      </div>
+    );
+  }
+
+  if (!doc) {
+    return (
+      <div className="px-8 py-6">
+        <p className="text-sm text-slate-400">Loading...</p>
+      </div>
+    );
   }
 
   return (
-    <div style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+    <div className="px-8 py-6 text-slate-100">
       <button
-        onClick={() => navigate('/documents')}
-        className="back-link"
-        style={{
-          background: 'none',
-          border: 'none',
-          color: 'var(--text-muted)',
-          fontSize: 13,
-          alignSelf: 'flex-start',
-          marginBottom: 18,
-          padding: 0,
-        }}
+        onClick={() => navigate("/documents")}
+        className="flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200 mb-3 cursor-pointer"
       >
-        &lt; Back to documents
+        <BackIcon className="w-4 h-4" />
+        Back to Documents
       </button>
-      <style>{`.back-link:hover { text-decoration: underline; color: var(--text-primary); }`}</style>
 
-      {loading && <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Loading document…</div>}
-
-      {!loading && !doc && (
-        <div style={{ color: 'var(--text-muted)', fontSize: 14 }}>Document not found.</div>
+      {renaming ? (
+        <input
+          autoFocus
+          value={nameValue}
+          onChange={(e) => setNameValue(e.target.value)}
+          onBlur={submitRename}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submitRename();
+            if (e.key === "Escape") {
+              setNameValue(doc.name);
+              setRenaming(false);
+            }
+          }}
+          className="text-2xl font-bold text-white bg-slate-950 border border-indigo-600 rounded-lg px-2 py-1 mb-4 outline-none"
+        />
+      ) : (
+        <h1
+          className="text-2xl font-bold text-white mb-4 cursor-pointer inline-flex items-center gap-2 group"
+          onClick={() => setRenaming(true)}
+          title="Click to rename"
+        >
+          {doc.name}
+          <EditIcon className="w-4 h-4 text-slate-500 group-hover:text-slate-300" />
+        </h1>
       )}
 
-      {!loading && doc && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 4, flexWrap: 'wrap' }}>
-            {renaming ? (
-              <input
-                autoFocus
-                value={titleInput}
-                onChange={(e) => setTitleInput(e.target.value)}
-                onBlur={commitRename}
-                onKeyDown={(e) => e.key === 'Enter' && commitRename()}
-                className="font-serif"
-                style={{
-                  fontSize: 28,
-                  fontWeight: 700,
-                  border: 'none',
-                  borderBottom: '1px solid var(--text-primary)',
-                  background: 'transparent',
-                  outline: 'none',
-                  padding: '2px 0',
-                  minWidth: 240,
-                }}
-              />
-            ) : (
-              <h1 className="font-serif" style={{ fontSize: 28, fontWeight: 700 }}>
-                {doc.name || 'Untitled document'}
-              </h1>
-            )}
-            {!renaming && (
-              <span
-                onClick={() => setRenaming(true)}
-                style={{ fontSize: 13, fontStyle: 'italic', color: 'var(--text-muted)', cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                rename
-              </span>
-            )}
-          </div>
+      <div className="flex gap-6 border-b border-slate-800 mb-6">
+        {TABS.map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`pb-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+              activeTab === tab
+                ? "border-indigo-500 text-indigo-400"
+                : "border-transparent text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
 
-          {/* Tab bar */}
-          <div style={{ display: 'flex', gap: 24, borderBottom: '1px solid var(--border)', marginTop: 20, marginBottom: 24 }}>
-            {TABS.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setActiveTab(t.key)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: '10px 2px',
-                  fontSize: 14,
-                  fontWeight: activeTab === t.key ? 700 : 400,
-                  color: activeTab === t.key ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  borderBottom: activeTab === t.key ? '2px solid var(--text-primary)' : '2px solid transparent',
-                  marginBottom: -1,
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ flex: 1 }}>
-            {activeTab === 'chat' && (
-              <ChatTab
-                docId={id}
-                initialHistory={doc.chatHistory || []}
-                onHistoryChange={(chatHistory) => setDoc((prev) => ({ ...prev, chatHistory }))}
-              />
-            )}
-            {activeTab === 'summary' && <SummaryTab docId={id} />}
-            {activeTab === 'flashcards' && <FlashcardsTab docId={id} />}
-            {activeTab === 'quizzes' && <QuizTab docId={id} />}
-          </div>
-        </>
-      )}
+      {activeTab === "Chat" && <ChatTab doc={doc} setDoc={setDoc} />}
+      {activeTab === "Summary" && <SummaryTab doc={doc} setDoc={setDoc} />}
+      {activeTab === "Flashcards" && <FlashcardsTab doc={doc} setDoc={setDoc} />}
+      {activeTab === "Quizzes" && <QuizTab doc={doc} setDoc={setDoc} />}
     </div>
-  )
+  );
+}
+
+function EditIcon(props) {
+  return (
+    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+    </svg>
+  );
 }

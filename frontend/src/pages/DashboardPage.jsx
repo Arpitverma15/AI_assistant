@@ -1,238 +1,184 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FileText, Clock } from 'lucide-react'
-import PageShell from '../components/shared/PageShell.jsx'
-import { useAuth } from '../context/AuthContext.jsx'
-import { getDashboard } from '../api'
-
-const STAT_LABELS = [
-  { key: 'totalDocuments', label: 'Documents' },
-  { key: 'totalFlashcards', label: 'Flashcards' },
-  { key: 'totalQuizzes', label: 'Quiz attempts' },
-  { key: 'learningStreak', label: 'Day streak' },
-]
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import TopBar from "../components/TopBar";
+import StatCard from "../components/StatCard";
+import { CardIcon, DocIcon, QuizIcon } from "../components/Icons";
+import { getDashboard } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 
 const ACTIVITY_LABELS = {
-  accessed_document: 'Opened document',
-  generated_summary: 'Generated summary',
-  generated_flashcards: 'Generated flashcards',
-  attempted_quiz: 'Attempted quiz',
-}
+  accessed_document: "Accessed Document",
+  attempted_quiz: "Attempted Quiz",
+  generated_flashcards: "Generated Flashcards",
+  generated_summary: "Generated Summary",
+};
 
-const ACTIVITY_DOT_COLOR = {
-  accessed_document: '#5C9E6A',
-  generated_summary: '#1C1B1A',
-  generated_flashcards: '#1C1B1A',
-  attempted_quiz: '#1C1B1A',
-}
-
-function formatTimestamp(ts) {
-  if (!ts) return ''
-  const date = new Date(ts)
-  const diffMs = Date.now() - date.getTime()
-  const diffMin = Math.round(diffMs / 60000)
-  if (diffMin < 1) return 'just now'
-  if (diffMin < 60) return `${diffMin} min ago`
-  const diffHr = Math.round(diffMin / 60)
-  if (diffHr < 24) return `${diffHr} hr ago`
-  const diffDay = Math.round(diffHr / 24)
-  return `${diffDay}d ago`
-}
+const ACTIVITY_COLORS = {
+  accessed_document: "bg-blue-500",
+  attempted_quiz: "bg-emerald-500",
+  generated_flashcards: "bg-pink-500",
+  generated_summary: "bg-violet-500",
+};
 
 export default function DashboardPage() {
-  const { user } = useAuth()
-  const navigate = useNavigate()
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const { user } = useAuth();
+  const location = useLocation();
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState(location.state?.roomClosedMessage || "");
 
   useEffect(() => {
-    getDashboard()
-      .then((res) => setData(res.data))
-      .catch(() => setData({ totalDocuments: 0, totalFlashcards: 0, totalQuizzes: 0, learningStreak: 0, recentActivity: [] }))
-      .finally(() => setLoading(false))
-  }, [])
+    if (location.state?.roomClosedMessage) {
+      window.history.replaceState({}, document.title);
+    }
+  }, [location.state]);
 
-  const activity = data?.recentActivity || []
+  useEffect(() => {
+    let mounted = true;
+    getDashboard()
+      .then((data) => mounted && setStats(data))
+      .catch((err) => mounted && setError(err.message))
+      .finally(() => mounted && setLoading(false));
+    return () => { mounted = false; };
+  }, []);
 
   return (
-    <PageShell title="Dashboard" subtitle="Your learning at a glance">
-      {/* Hero banner */}
-      <div
-        style={{
-          position: 'relative',
-          overflow: 'hidden',
-          background: 'var(--active)',
-          color: 'var(--bg-page)',
-          borderRadius: 3,
-          padding: '36px 40px',
-          marginBottom: 28,
-        }}
-      >
-        <div
-          className="font-serif"
-          style={{
-            position: 'absolute',
-            top: -10,
-            right: 24,
-            fontSize: 120,
-            fontWeight: 700,
-            color: 'rgba(255,255,255,0.06)',
-            lineHeight: 1,
-            pointerEvents: 'none',
-            userSelect: 'none',
-          }}
-        >
-          Rk
-        </div>
-        <h2 className="font-serif" style={{ fontSize: 30, fontWeight: 700, marginBottom: 10, position: 'relative' }}>
-          Welcome back, {user?.name?.split(' ')[0] || user?.name || 'there'}.
-        </h2>
-        <p style={{ fontSize: 14, opacity: 0.85, maxWidth: 480, marginBottom: 22, position: 'relative' }}>
-          Upload PDFs, chat with your documents, generate summaries, flashcards, and quizzes —
-          all powered by AI.
-        </p>
-        <button
-          onClick={() => navigate('/documents')}
-          style={{
-            position: 'relative',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            background: 'var(--bg-page)',
-            color: 'var(--text-primary)',
-            border: 'none',
-            borderRadius: 2,
-            padding: '11px 18px',
-            fontSize: 14,
-            fontWeight: 600,
-            transition: 'background 120ms ease',
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = '#EDEAE5')}
-          onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--bg-page)')}
-        >
-          <FileText size={15} />
-          Go to documents
-        </button>
-      </div>
+    <div className="animate-fade-in text-slate-100">
+      <TopBar title="Dashboard" subtitle="Your learning at a glance" />
 
-      {/* Stats grid — single joined border */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${STAT_LABELS.length}, 1fr)`,
-          border: '1px solid var(--border)',
-          borderRadius: 3,
-          marginBottom: 28,
-          overflow: 'hidden',
-        }}
-      >
-        {STAT_LABELS.map(({ key, label }, i) => (
-          <div
-            key={key}
-            style={{
-              padding: '20px 24px',
-              borderLeft: i === 0 ? 'none' : '1px solid var(--border)',
-            }}
-          >
-            <div
-              style={{
-                fontSize: 10,
-                textTransform: 'uppercase',
-                letterSpacing: '0.08em',
-                color: 'var(--text-muted)',
-                fontWeight: 600,
-                marginBottom: 8,
-              }}
+      <div className="px-8 pb-10">
+        {notice && (
+          <div className="mb-6 bg-amber-950/20 border border-amber-900/30 text-amber-300 text-sm rounded-xl px-4 py-3 flex items-center justify-between gap-3 shadow-sm animate-fade-in">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse flex-shrink-0" />
+              <p className="font-medium">{notice}</p>
+            </div>
+            <button
+              onClick={() => setNotice("")}
+              className="text-amber-400 hover:text-amber-200 transition-colors font-semibold px-2 py-1 rounded-lg hover:bg-amber-950/40 cursor-pointer"
             >
-              {label}
-            </div>
-            <div className="font-serif" style={{ fontSize: 28, fontWeight: 700 }}>
-              {loading ? '—' : data?.[key] ?? 0}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Recent activity */}
-      <div style={{ border: '1px solid var(--border)', borderRadius: 3 }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '14px 20px',
-            borderBottom: '1px solid var(--border)',
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '0.06em',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          <Clock size={14} />
-          RECENT ACTIVITY
-        </div>
-
-        {loading && (
-          <div style={{ padding: '24px 20px', color: 'var(--text-muted)', fontSize: 13 }}>
-            Loading activity…
+              Dismiss
+            </button>
           </div>
         )}
 
-        {!loading && activity.length === 0 && (
-          <div style={{ padding: '24px 20px', color: 'var(--text-muted)', fontSize: 13 }}>
-            Nothing here yet — upload a document to get started.
+        {/* Welcome Banner */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-7 mb-8 text-white relative">
+          <div className="max-w-xl">
+            <h2 className="text-2xl font-semibold tracking-tight mb-2">Welcome back{user?.name ? `, ${user.name}` : ""}</h2>
+            <p className="text-slate-400 text-sm mb-6 leading-relaxed">
+              Upload study materials, generate custom flashcards, review summaries, and challenge peers in multiplayer quiz rooms.
+            </p>
+            <Link
+              to="/documents"
+              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors shadow-sm"
+            >
+              <DocIcon className="w-4 h-4" />
+              Go to Documents
+            </Link>
+          </div>
+        </div>
+
+        {error && (
+          <div className="mb-6 bg-red-950/20 border border-red-900/30 text-red-400 text-sm rounded-xl px-4 py-3 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 flex-shrink-0" />
+            {error}
           </div>
         )}
 
-        {!loading &&
-          activity.map((item, i) => (
-            <div
-              key={item._id || i}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: '16px 20px',
-                borderBottom: i === activity.length - 1 ? 'none' : '1px solid var(--row-divider)',
-              }}
-            >
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  minWidth: 7,
-                  borderRadius: '50%',
-                  background: ACTIVITY_DOT_COLOR[item.type] || 'var(--text-primary)',
-                }}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 500 }}>
-                  {ACTIVITY_LABELS[item.type] || item.type}
-                  {item.documentName ? ` — ${item.documentName}` : ''}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
+          <StatCard
+            label="Documents"
+            value={stats?.totalDocuments ?? "—"}
+            icon={<DocIcon className="w-5 h-5" />}
+            loading={loading}
+          />
+          <StatCard
+            label="Flashcards"
+            value={stats?.totalFlashcards ?? "—"}
+            icon={<CardIcon className="w-5 h-5" />}
+            loading={loading}
+          />
+          <StatCard
+            label="Quiz Attempts"
+            value={stats?.totalQuizzes ?? "—"}
+            icon={<QuizIcon className="w-5 h-5" />}
+            loading={loading}
+          />
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm">
+          <div className="flex items-center gap-2 mb-5">
+            <ClockIcon className="w-5 h-5 text-indigo-400" />
+            <h2 className="font-semibold text-white">Recent Activity</h2>
+          </div>
+
+          {loading && (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-14 bg-slate-800/60 rounded-xl animate-pulse" />
+              ))}
+            </div>
+          )}
+
+          {!loading && (!stats?.recentActivity || stats.recentActivity.length === 0) && (
+            <div className="text-center py-10">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-950/30 flex items-center justify-center mx-auto mb-3">
+                <DocIcon className="w-7 h-7 text-indigo-400" />
+              </div>
+              <p className="text-sm font-medium text-slate-300 mb-1">No activity yet</p>
+              <p className="text-xs text-slate-500">Upload a document to get started</p>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            {stats?.recentActivity?.map((a) => (
+              <div
+                key={a._id}
+                className="flex items-center justify-between gap-4 border border-slate-800 rounded-xl px-4 py-3 hover:bg-slate-800/40 transition-colors"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <span className={`w-2 h-2 mt-2 rounded-full flex-shrink-0 ${ACTIVITY_COLORS[a.type] || "bg-slate-400"}`} />
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-200 truncate">
+                      {ACTIVITY_LABELS[a.type] || a.type}: {a.documentName}
+                      {a.type === "attempted_quiz" && a.meta?.score != null && (
+                        <span className="text-slate-400"> — {a.meta.score}/{a.meta.total}</span>
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-500">{new Date(a.createdAt).toLocaleString()}</p>
+                  </div>
                 </div>
+                {a.documentId ? (
+                  <Link
+                    to={`/documents/${a.documentId}`}
+                    className="text-sm text-indigo-400 font-medium hover:text-indigo-300 flex-shrink-0"
+                  >
+                    View →
+                  </Link>
+                ) : a.meta?.roomCode ? (
+                  <Link
+                    to={`/quizzes`}
+                    state={{ roomCode: a.meta.roomCode }}
+                    className="text-sm text-indigo-400 font-medium hover:text-indigo-300 flex-shrink-0"
+                  >
+                    View Room →
+                  </Link>
+                ) : null}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                {formatTimestamp(item.createdAt)}
-              </div>
-              {item.documentId && (
-                <button
-                  onClick={() => navigate(`/documents/${item.documentId}`)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    textDecoration: 'underline',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  View →
-                </button>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
+        </div>
       </div>
-    </PageShell>
-  )
+    </div>
+  );
+}
+
+function ClockIcon(props) {
+  return (
+    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+  );
 }

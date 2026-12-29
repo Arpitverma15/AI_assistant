@@ -1,225 +1,145 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, Send } from 'lucide-react'
-import { sendDocMessage } from '../../api'
+import { useEffect, useRef, useState } from "react";
+import { askQuestion } from "../../services/api";
+import { ChatIcon, Dot, SendIcon } from "../Icons";
 
-export default function ChatTab({ docId, initialHistory = [], onHistoryChange }) {
-  const [messages, setMessages] = useState(initialHistory)
-  const [answerMode, setAnswerMode] = useState('document') // 'document' | 'document_internet'
-  const [input, setInput] = useState('')
-  const [sending, setSending] = useState(false)
-  const [showScrollBtn, setShowScrollBtn] = useState(false)
-
-  const scrollRef = useRef(null)
-  const textareaRef = useRef(null)
-
-  // Reset local thread when switching documents
-  useEffect(() => {
-    setMessages(initialHistory)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docId])
-
-  const scrollToBottom = () => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }
+export default function ChatTab({ doc, setDoc }) {
+  const [messages, setMessages] = useState(doc.chatHistory || []);
+  const [input, setInput] = useState("");
+  const [answerMode, setAnswerMode] = useState("document");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const endRef = useRef(null);
 
   useEffect(() => {
-    scrollToBottom()
-  }, [messages, sending])
+    setMessages(doc.chatHistory || []);
+  }, [doc._id]);
 
-  const handleScroll = () => {
-    const el = scrollRef.current
-    if (!el) return
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-    setShowScrollBtn(!atBottom)
-  }
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
   const handleSend = async () => {
-    const text = input.trim()
-    if (!text || sending) return
-    setInput('')
-    if (textareaRef.current) textareaRef.current.style.height = 'auto'
-    setMessages((prev) => [...prev, { role: 'user', content: text }])
-    setSending(true)
+    const question = input.trim();
+    if (!question || loading) return;
+
+    setError("");
+    setInput("");
+    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    setLoading(true);
+
     try {
-      const res = await sendDocMessage(docId, text, answerMode)
-      const updatedHistory = res.data?.chatHistory || []
-      setMessages(updatedHistory)
-      onHistoryChange?.(updatedHistory)
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: 'Something went wrong answering that. Try again.' },
-      ])
+      const data = await askQuestion(doc._id, question, answerMode);
+      setMessages(data.chatHistory);
+      setDoc((prev) => ({ ...prev, chatHistory: data.chatHistory }));
+    } catch (err) {
+      setError(err.message);
+      setMessages((prev) => prev.slice(0, -1));
+      setInput(question);
     } finally {
-      setSending(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
     }
-  }
-
-  const autoResize = (e) => {
-    setInput(e.target.value)
-    e.target.style.height = 'auto'
-    e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`
-  }
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {/* Answer source toggle */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 600 }}>Answer source</span>
-        <div style={{ display: 'inline-flex', border: '1px solid var(--border)', borderRadius: 2, overflow: 'hidden' }}>
-          {[
-            { key: 'document', label: 'Document' },
-            { key: 'document_internet', label: 'Document + internet' },
-          ].map((m) => (
-            <button
-              key={m.key}
-              onClick={() => setAnswerMode(m.key)}
-              style={{
-                padding: '6px 14px',
-                fontSize: 13,
-                fontWeight: 600,
-                border: 'none',
-                background: answerMode === m.key ? 'var(--active)' : 'transparent',
-                color: answerMode === m.key ? 'var(--bg-page)' : 'var(--text-secondary)',
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
+    <div className="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col text-slate-100" style={{ height: "75vh" }}>
+      <div className="border-b border-slate-800 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p className="text-xs font-medium text-slate-400">Answer source</p>
+        <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+          <button
+            type="button"
+            onClick={() => setAnswerMode("document")}
+            disabled={loading}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              answerMode === "document"
+                ? "bg-slate-900 text-indigo-400 shadow-sm"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            PDF only
+          </button>
+          <button
+            type="button"
+            onClick={() => setAnswerMode("document_internet")}
+            disabled={loading}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              answerMode === "document_internet"
+                ? "bg-slate-900 text-indigo-400 shadow-sm"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            PDF + Internet
+          </button>
         </div>
       </div>
 
-      {/* Messages */}
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          position: 'relative',
-          border: '1px solid var(--border)',
-          borderRadius: 3,
-          padding: 20,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-          minHeight: 320,
-        }}
-      >
+      <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
         {messages.length === 0 && (
-          <div style={{ margin: 'auto', color: 'var(--text-muted)', fontSize: 14 }}>
-            Ask a question about this document
+          <div className="flex-1 flex flex-col items-center justify-center text-center text-slate-500 px-6">
+            <div className="w-12 h-12 rounded-xl bg-indigo-950/40 flex items-center justify-center mb-3">
+              <ChatIcon className="w-6 h-6 text-indigo-400" />
+            </div>
+            <p className="text-sm font-medium text-slate-200">Ask anything about this document</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Choose whether the AI should stay inside the PDF or add web context.
+            </p>
           </div>
         )}
-        {messages.map((m, i) => {
-          const isUser = m.role === 'user'
-          return (
-            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: isUser ? 'flex-end' : 'flex-start' }}>
-              {!isUser && (
-                <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 4 }}>
-                  RANKUP AI
-                </span>
-              )}
-              <div
-                style={{
-                  maxWidth: '75%',
-                  padding: '10px 14px',
-                  fontSize: 14,
-                  lineHeight: 1.5,
-                  background: isUser ? 'var(--active)' : 'var(--bg-sidebar)',
-                  color: isUser ? 'var(--bg-page)' : 'var(--text-primary)',
-                  borderRadius: isUser ? '8px 8px 2px 8px' : '8px 8px 8px 2px',
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {m.content}
-              </div>
-            </div>
-          )
-        })}
-        {sending && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-            <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 4 }}>
-              RANKUP AI
-            </span>
+
+        {messages.map((m, i) => (
+          <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             <div
-              style={{
-                padding: '10px 14px',
-                fontSize: 14,
-                background: 'var(--bg-sidebar)',
-                color: 'var(--text-muted)',
-                borderRadius: '8px 8px 8px 2px',
-              }}
+              className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
+                m.role === "user"
+                  ? "bg-indigo-600 text-white rounded-br-sm"
+                  : "bg-slate-950 text-slate-200 rounded-bl-sm border border-slate-800"
+              }`}
             >
-              Thinking…
+              {m.content}
+            </div>
+          </div>
+        ))}
+
+        {loading && (
+          <div className="flex justify-start">
+            <div className="bg-slate-950 text-slate-500 border border-slate-800 rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm flex items-center gap-1.5">
+              <Dot /> <Dot delay="150ms" /> <Dot delay="300ms" />
             </div>
           </div>
         )}
 
-        {showScrollBtn && (
-          <button
-            onClick={scrollToBottom}
-            style={{
-              position: 'sticky',
-              bottom: 8,
-              left: '100%',
-              marginLeft: 'auto',
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              background: 'var(--active)',
-              border: 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 1px 4px rgba(0,0,0,0.2)',
-            }}
-          >
-            <ArrowDown size={16} color="var(--bg-page)" />
-          </button>
-        )}
+        <div ref={endRef} />
       </div>
 
-      {/* Input row */}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', marginTop: 14 }}>
+      {error && (
+        <div className="px-4 pb-2">
+          <p className="text-xs text-red-400">{error}</p>
+        </div>
+      )}
+
+      <div className="border-t border-slate-800 p-3 flex items-end gap-2">
         <textarea
-          ref={textareaRef}
           value={input}
-          onChange={autoResize}
+          onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask a question…"
+          placeholder="Ask a question about this document..."
           rows={1}
-          style={{
-            flex: 1,
-            resize: 'none',
-            border: 'none',
-            borderBottom: '1px solid var(--border)',
-            background: 'transparent',
-            padding: '10px 2px',
-            fontSize: 14,
-            fontFamily: 'inherit',
-            color: 'var(--text-primary)',
-            outline: 'none',
-            maxHeight: 160,
-          }}
+          className="flex-1 resize-none border border-slate-800 bg-slate-950 text-white placeholder-slate-500 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-indigo-500 max-h-32"
         />
         <button
           onClick={handleSend}
-          disabled={!input.trim() || sending}
-          className="btn-primary"
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '10px 16px' }}
+          disabled={!input.trim() || loading}
+          className="flex-shrink-0 w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors cursor-pointer"
         >
-          <Send size={14} />
-          Send
+          <SendIcon className="w-4.5 h-4.5" />
         </button>
       </div>
     </div>
-  )
+  );
 }

@@ -1,136 +1,96 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { TrendingUp } from 'lucide-react'
-import { useAuth } from '../context/AuthContext.jsx'
-import GoogleSignInButton from '../components/shared/GoogleSignInButton.jsx'
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import AuthLayout from "../components/AuthLayout";
 
 export default function LoginPage() {
-  const { login } = useAuth()
-  const navigate = useNavigate()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { login, googleLogin } = useAuth();
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-    setSubmitting(true)
+    e.preventDefault();
+    if (!email || !password) return setError("Please fill in all fields.");
+    setError("");
+    setLoading(true);
     try {
-      await login(email, password)
-      navigate('/dashboard')
+      await login(email, password);
+      navigate("/");
     } catch (err) {
-      setError(
-        err.response?.data?.message || 'Could not sign in. Check your details and try again.'
-      )
+      setError(err.message || "Login failed.");
     } finally {
-      setSubmitting(false)
+      setLoading(false);
     }
-  }
+  };
+
+  const handleGoogleCredential = async (credential) => {
+    setLoading(true);
+    setError("");
+    try {
+      await googleLogin(credential);
+      navigate("/");
+    } catch (err) {
+      setError(err.message || "Google login failed.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        background: 'var(--bg-page)',
-        padding: '40px 24px',
-      }}
+    <AuthLayout
+      title="Sign in to your account"
+      subtitle="Enter your details to access your study workspace"
+      error={error}
+      loading={loading}
+      googleText="signin_with"
+      onGoogleCredential={handleGoogleCredential}
+      switchPrompt="Don't have an account?"
+      switchLinkText="Create an account"
+      switchTo="/register"
     >
-      <div style={{ width: '100%', maxWidth: 380, margin: '0 auto' }}>
-        {/* Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 40 }}>
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 3,
-              background: 'var(--active)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <TrendingUp size={17} color="var(--bg-page)" strokeWidth={2.4} />
-          </div>
-          <div>
-            <div className="font-serif" style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.1 }}>
-              RankUp
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-              Smart learning assistant
-            </div>
-          </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="block text-xs font-medium text-slate-300 mb-1.5">Email address</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@university.edu"
+            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition placeholder:text-slate-600"
+            disabled={loading}
+          />
         </div>
 
-        <h1 className="font-serif" style={{ fontSize: 28, marginBottom: 6 }}>
-          Welcome back
-        </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: 14, marginBottom: 28 }}>
-          Sign in to continue to your dashboard.
-        </p>
-
-        {error && (
-          <div
-            style={{
-              background: 'var(--danger-bg)',
-              color: 'var(--danger)',
-              border: '1px solid var(--danger)',
-              borderRadius: 2,
-              padding: '10px 14px',
-              fontSize: 13,
-              marginBottom: 20,
-              textAlign: 'left',
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-          <button type="submit" className="btn-primary" disabled={submitting} style={{ marginTop: 8 }}>
-            {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '24px 0' }}>
-          <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Or continue with</span>
-          <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+        <div>
+          <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+            className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition placeholder:text-slate-600"
+            disabled={loading}
+          />
         </div>
 
-        <GoogleSignInButton />
-
-        <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 28 }}>
-          Don't have an account?{' '}
-          <Link to="/register" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
-            Create one
-          </Link>
-        </p>
-      </div>
-    </div>
-  )
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full mt-2 h-10 rounded-lg font-medium text-sm text-white bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 shadow-sm transition-colors flex items-center justify-center cursor-pointer disabled:opacity-60"
+        >
+          {loading ? (
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span>Signing in...</span>
+            </div>
+          ) : (
+            "Sign In"
+          )}
+        </button>
+      </form>
+    </AuthLayout>
+  );
 }

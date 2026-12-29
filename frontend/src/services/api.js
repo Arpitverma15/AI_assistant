@@ -164,44 +164,6 @@ export const generateQuizFromFolders = async (folders = [], options = {}) => {
   });
 };
 
-// ---- Tasks ----
-
-export const listTasks = async () => {
-  return apiFetch(`${BASE_URL}/tasks`);
-};
-
-export const createTask = async (task) => {
-  return apiFetch(`${BASE_URL}/tasks`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(task),
-  });
-};
-
-export const updateTask = async (id, updates) => {
-  return apiFetch(`${BASE_URL}/tasks/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(updates),
-  });
-};
-
-export const deleteTask = async (id) => {
-  return apiFetch(`${BASE_URL}/tasks/${id}`, { method: "DELETE" });
-};
-
-export const createCalendarEvent = async (event) => {
-  return apiFetch(`${BASE_URL}/tasks/events`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(event),
-  });
-};
-
-export const deleteCalendarEvent = async (id) => {
-  return apiFetch(`${BASE_URL}/tasks/events/${id}`, { method: "DELETE" });
-};
-
 // ---- Multiplayer Quiz Rooms ----
 
 export const createQuizRoom = async (payload) => {

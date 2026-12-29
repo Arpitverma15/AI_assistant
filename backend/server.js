@@ -8,7 +8,6 @@ import { connectDB } from "./config/db.js";
 import documentsRoutes from "./routes/documents.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import authRoutes from "./routes/auth.js";
-import tasksRoutes from "./routes/tasks.js";
 import quizRoomsRoutes from "./routes/quizRooms.js";
 import { auth } from "./middleware/auth.js";
 import { attachQuizRoomsSocket } from "./socket/quizRoomsSocket.js";
@@ -26,7 +25,6 @@ app.use("/api/auth", authRoutes);
 app.post("/api/chat", auth, askStatelessQuestion);
 app.use("/api/documents", auth, documentsRoutes);
 app.use("/api/dashboard", auth, dashboardRoutes);
-app.use("/api/tasks", auth, tasksRoutes);
 app.use("/api/quiz-rooms", auth, quizRoomsRoutes);
 
 const __filename = fileURLToPath(import.meta.url);

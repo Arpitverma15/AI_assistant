@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 import EarthCanvas from "./Earth";
 
 export default function LoginPage() {
@@ -26,11 +27,11 @@ export default function LoginPage() {
     }
   };
 
-  const handleGoogleResponse = async (response) => {
+  const handleGoogleCredential = async (credential) => {
     setLoading(true);
     setError("");
     try {
-      await googleLogin(response.credential);
+      await googleLogin(credential);
       navigate("/");
     } catch (err) {
       setError(err.message || "Google login failed.");
@@ -38,26 +39,6 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-    if (window.google) {
-      window.google.accounts.id.initialize({
-        client_id: clientId || "1234567890-mockclientid.apps.googleusercontent.com",
-        callback: handleGoogleResponse,
-      });
-      window.google.accounts.id.renderButton(
-        document.getElementById("google-signin-btn"),
-        {
-          theme: "filled_blue",
-          size: "large",
-          width: "360",
-          text: "signin_with",
-          shape: "rectangular",
-        }
-      );
-    }
-  }, [googleLogin]);
 
   return (
     <div className="min-h-screen w-full relative flex flex-col justify-between bg-neutral-950 overflow-x-hidden">
@@ -152,9 +133,11 @@ export default function LoginPage() {
             <span className="relative bg-slate-900 px-3 text-xs text-slate-500 uppercase tracking-wider font-medium">Or continue with</span>
           </div>
 
-          <div className={`flex justify-center mb-6 transition-opacity ${loading ? "opacity-50 pointer-events-none" : ""}`}>
-            <div id="google-signin-btn" className="w-full flex justify-center" style={{ minHeight: "40px" }} />
-          </div>
+          <GoogleSignInButton
+            text="signin_with"
+            disabled={loading}
+            onCredential={handleGoogleCredential}
+          />
 
           <p className="text-center text-xs text-slate-400">
             Don't have an account?{" "}
@@ -171,17 +154,6 @@ export default function LoginPage() {
           </div>
         </div>
       </main>
-
-      {/* Production Footer with Real TOS and Privacy Links */}
-      <footer className="w-full py-5 text-center text-xs text-slate-500 z-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-4">
-        <span>&copy; {new Date().getFullYear()} RankUp, Inc. All rights reserved.</span>
-        <span className="text-slate-800 hidden sm:inline">&bull;</span>
-        <a href="#" className="hover:text-slate-400 transition-colors">Terms of Service</a>
-        <span className="text-slate-800">&bull;</span>
-        <a href="#" className="hover:text-slate-400 transition-colors">Privacy Policy</a>
-        <span className="text-slate-800">&bull;</span>
-        <a href="#" className="hover:text-slate-400 transition-colors">Security</a>
-      </footer>
     </div>
   );
 }

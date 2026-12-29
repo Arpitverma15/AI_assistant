@@ -90,17 +90,7 @@
 </details>
 
 <details>
-<summary>📅 <b>6. Academic Task Planner & Color-Coded Calendar</b></summary>
-<br>
-
-- ✅ **Interactive Checklist**: Track assignments, lab reports, and exam deadlines.
-- 🎨 **Visual Calendar Tags**: Tag specific dates with color-coded badges (*indigo, emerald, amber, rose*).
-- 🔥 **Learning Streak**: Real-time gamified streak counter tracking daily document and quiz engagement.
-
-</details>
-
-<details>
-<summary>🪐 <b>7. Interactive 3D WebGL Graphics</b></summary>
+<summary>🪐 <b>6. Interactive 3D WebGL Graphics</b></summary>
 <br>
 
 - 🌍 **Three.js & React Three Fiber**: Realistic rotating Earth globe with atmospheric cloud shaders and OrbitControls on login and registration pages.
@@ -181,15 +171,15 @@ RankUp-LearningAssistant/
 │       │   └── 📂 document/         # Workspace tabs: ChatTab, FlashcardsTab, QuizTab, SummaryTab
 │       ├── 📂 context/              # AuthContext (JWT & Google authentication state)
 │       ├── 📂 layouts/              # SidebarLayout & navigation
-│       ├── 📂 pages/                # Dashboard, Documents, Workspace, Chat, Tasks, Quizzes, Auth
+│       ├── 📂 pages/                # Dashboard, Documents, Workspace, Chat, Quizzes, Auth
 │       ├── 📂 services/             # API client (fetch) & Socket.io client
 │       └── 📄 index.css             # Tailwind v4 styles & keyframe physics animations
 │
 ├── 📂 backend/                       # Server-side Node.js Application
 │   ├── 📂 config/                   # MongoDB Mongoose connection
-│   ├── 📂 controllers/              # Auth, Documents, Chat, Flashcards, Quiz, Tasks, Rooms
+│   ├── 📂 controllers/              # Auth, Documents, Chat, Flashcards, Quiz, Rooms
 │   ├── 📂 middleware/               # JWT token authentication & Multer memory upload
-│   ├── 📂 models/                   # User, Document, Folder, Task, QuizRoom, Activity schemas
+│   ├── 📂 models/                   # User, Document, Folder, QuizRoom, Activity schemas
 │   ├── 📂 routes/                   # Express route dispatchers
 │   ├── 📂 socket/                   # Socket.io multiplayer room handlers & disconnect timeouts
 │   └── 📂 utils/                    # Groq API client & PDFKit vector exporter

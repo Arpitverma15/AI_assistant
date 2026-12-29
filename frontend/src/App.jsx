@@ -5,7 +5,6 @@ import DocumentsPage from "./pages/DocumentsPage";
 import DocumentWorkspacePage from "./pages/DocumentWorkspacePage";
 import FlashcardsPage from "./pages/FlashcardsPage";
 import QuizzesPage from "./pages/QuizzesPage";
-import TasksPage from "./pages/TasksPage";
 import ProfilePage from "./pages/ProfilePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
@@ -32,7 +31,6 @@ function ProtectedApp() {
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/flashcards" element={<FlashcardsPage />} />
         <Route path="/quizzes" element={<QuizzesPage />} />
-        <Route path="/tasks" element={<TasksPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<DashboardPage />} />
       </Route>

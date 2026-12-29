@@ -99,24 +99,6 @@ body {
   cursor: not-allowed;
 }
 
-.icon-button {
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: #94a3b8;
-  border: 1px solid #334155;
-  background: #1e293b;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-.icon-button:hover {
-  color: #f8fafc;
-  border-color: #4f46e5;
-  background: #1e293b;
-}
-
 @keyframes flip-in {
   from { transform: rotateY(0deg); }
   to { transform: rotateY(180deg); }

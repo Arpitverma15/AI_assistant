@@ -8,7 +8,6 @@ const navItems = [
   { to: "/chat", label: "Study Chat", icon: ChatIcon },
   { to: "/flashcards", label: "Flashcards", icon: FlashcardsIcon },
   { to: "/quizzes", label: "Quizzes", icon: QuizIcon },
-  { to: "/tasks", label: "Tasks", icon: TasksIcon },
   { to: "/profile", label: "Profile", icon: ProfileIcon },
 ];
 
@@ -129,14 +128,6 @@ function QuizIcon(props) {
   return (
     <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
-    </svg>
-  );
-}
-
-function TasksIcon(props) {
-  return (
-    <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 6.75h11.25M9 12h11.25M9 17.25h11.25M4.5 6.75l.75.75 1.5-1.5M4.5 12l.75.75 1.5-1.5M4.5 17.25l.75.75 1.5-1.5" />
     </svg>
   );
 }

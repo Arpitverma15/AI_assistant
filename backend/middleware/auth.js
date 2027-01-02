@@ -13,7 +13,7 @@ export const auth = async (req, res, next) => {
       return res.status(401).json({ error: "Access denied. Invalid token format." });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallbacksecretkey123");
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     const userExists = await User.findById(decoded.id).select("_id");
     if (!userExists) {

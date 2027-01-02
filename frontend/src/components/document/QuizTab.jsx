@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { getQuiz, generateQuiz, submitQuizAttempt, exportQuizUrl } from "../../services/api";
-import { CheckIcon, DownloadIcon, QuizIcon, Spinner, XIcon } from "../Icons";
+import { getQuiz, generateQuiz, submitQuizAttempt } from "../../services/api";
+import { CheckIcon, QuizIcon, Spinner, XIcon } from "../Icons";
 
 export default function QuizTab({ doc, setDoc }) {
   const [quiz, setQuiz] = useState(doc.quiz || { questions: [], attempts: [] });
@@ -156,13 +156,6 @@ export default function QuizTab({ doc, setDoc }) {
             >
               {generating ? "Generating..." : "Generate New Quiz"}
             </button>
-            <a
-              href={exportQuizUrl(doc._id)}
-              className="flex items-center gap-2 text-sm font-medium border border-slate-800 hover:border-indigo-800 text-slate-300 hover:text-indigo-400 rounded-xl px-4 py-2 transition-colors cursor-pointer bg-slate-950/20"
-            >
-              <DownloadIcon className="w-4 h-4" />
-              Export PDF
-            </a>
           </div>
           <div className="mt-5">
             <QuizOptions
@@ -260,13 +253,6 @@ export default function QuizTab({ doc, setDoc }) {
           >
             {generating ? "Generating..." : "New Quiz"}
           </button>
-          <a
-            href={exportQuizUrl(doc._id)}
-            className="flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-800 rounded-xl px-3 py-1.5 transition-colors cursor-pointer bg-slate-900"
-          >
-            <DownloadIcon className="w-4 h-4" />
-            Export PDF
-          </a>
         </div>
       </div>
 

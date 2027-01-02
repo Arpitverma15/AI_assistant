@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { getFlashcards, generateFlashcards, exportFlashcardsUrl } from "../../services/api";
-import { CardIcon, DownloadIcon, Spinner } from "../Icons";
+import { getFlashcards, generateFlashcards } from "../../services/api";
+import { CardIcon, Spinner } from "../Icons";
 
 const FLASHCARDS_MAX = 30;
 
@@ -61,15 +61,6 @@ export default function FlashcardsTab({ doc, setDoc }) {
           {flashcards.length} / {FLASHCARDS_MAX} flashcards generated
         </p>
         <div className="flex items-center gap-2">
-          {flashcards.length > 0 && (
-            <a
-              href={exportFlashcardsUrl(doc._id)}
-              className="flex items-center gap-2 text-sm font-medium text-slate-300 hover:text-indigo-400 border border-slate-800 hover:border-indigo-800/80 bg-slate-900 rounded-xl px-3 py-1.5 transition-colors cursor-pointer"
-            >
-              <DownloadIcon className="w-4 h-4" />
-              Export PDF
-            </a>
-          )}
           <button
             onClick={handleGenerate}
             disabled={generating || maxReached}

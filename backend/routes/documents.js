@@ -1,5 +1,6 @@
 import express from "express";
 import upload from "../middleware/upload.js";
+import { aiLimiter } from "../middleware/rateLimit.js";
 import {
   uploadDocument,
   listDocuments,
@@ -12,16 +13,11 @@ import {
 } from "../controllers/documentsController.js";
 import { askQuestion } from "../controllers/chatController.js";
 import { getSummary } from "../controllers/summaryController.js";
-import {
-  generateFlashcards,
-  getFlashcards,
-  exportFlashcards,
-} from "../controllers/flashcardsController.js";
+import { generateFlashcards, getFlashcards } from "../controllers/flashcardsController.js";
 import {
   generateQuiz,
   getQuiz,
   submitQuizAttempt,
-  exportQuiz,
   generateQuizFromFolders,
   analyzeQuizAttempt,
 } from "../controllers/quizController.js";
@@ -41,24 +37,22 @@ router.patch("/:id", renameDocument);
 router.delete("/:id", deleteDocument);
 
 // Chat
-router.post("/:id/chat", askQuestion);
+router.post("/:id/chat", aiLimiter, askQuestion);
 
 // Summary
-router.get("/:id/summary", getSummary);
+router.get("/:id/summary", aiLimiter, getSummary);
 
 // Flashcards
 router.get("/:id/flashcards", getFlashcards);
-router.post("/:id/flashcards", generateFlashcards);
-router.get("/:id/flashcards/export", exportFlashcards);
+router.post("/:id/flashcards", aiLimiter, generateFlashcards);
 
 // Quiz
 router.get("/:id/quiz", getQuiz);
-router.post("/:id/quiz/generate", generateQuiz);
+router.post("/:id/quiz/generate", aiLimiter, generateQuiz);
 router.post("/:id/quiz/attempt", submitQuizAttempt);
-router.get("/:id/quiz/export", exportQuiz);
 // Generate a quiz from multiple folders (body: { folders: ["/path1","/path2"], difficulty, sourceMode, total })
-router.post("/quiz/generate-from-folders", generateQuizFromFolders);
+router.post("/quiz/generate-from-folders", aiLimiter, generateQuizFromFolders);
 // Analyze a quiz attempt and generate an AI report (body: { questions: [...], answers: [...] })
-router.post("/quiz/analyze", analyzeQuizAttempt);
+router.post("/quiz/analyze", aiLimiter, analyzeQuizAttempt);
 
 export default router;

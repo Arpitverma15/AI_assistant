@@ -1,9 +1,27 @@
 import Document from "../models/Document.js";
 import { callGroq } from "../utils/groq.js";
 
+const MAX_QUESTION_LENGTH = 2000;
+const MAX_HISTORY_MESSAGES = 20;
+const MAX_HISTORY_ITEM_LENGTH = 2000;
+
 function formatHistoryContext(history) {
-  if (!history || history.length === 0) return "";
-  const lines = history.map((msg) => `${msg.role === "user" ? "User" : "Assistant"}: ${msg.content}`);
+  if (!Array.isArray(history) || history.length === 0) return "";
+  const validMessages = history
+    .filter(
+      (msg) =>
+        msg &&
+        (msg.role === "user" || msg.role === "assistant") &&
+        typeof msg.content === "string" &&
+        msg.content.trim().length > 0
+    )
+    .slice(-MAX_HISTORY_MESSAGES);
+
+  if (validMessages.length === 0) return "";
+
+  const lines = validMessages.map(
+    (msg) => `${msg.role === "user" ? "User" : "Assistant"}: ${msg.content.slice(0, MAX_HISTORY_ITEM_LENGTH)}`
+  );
   return `\n\nPrevious conversation:\n${lines.join("\n")}\n\nNow answer the following new question:`;
 }
 
@@ -16,8 +34,11 @@ export const askQuestion = async (req, res) => {
     const { question, answerMode = "document" } = req.body;
     const useInternet = answerMode === "document_internet";
 
-    if (!question || question.trim() === "") {
+    if (typeof question !== "string" || question.trim() === "") {
       return res.status(400).json({ error: "No question provided" });
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      return res.status(400).json({ error: `Question must be ${MAX_QUESTION_LENGTH} characters or fewer.` });
     }
 
     const doc = await Document.findOne({ _id: id, userId: req.user.id });
@@ -63,8 +84,11 @@ Question: ${question}`;
 export const askStatelessQuestion = async (req, res) => {
   try {
     const { question, history = [] } = req.body;
-    if (!question || question.trim() === "") {
+    if (typeof question !== "string" || question.trim() === "") {
       return res.status(400).json({ error: "No question provided" });
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      return res.status(400).json({ error: `Question must be ${MAX_QUESTION_LENGTH} characters or fewer.` });
     }
 
     const historyContext = formatHistoryContext(history);

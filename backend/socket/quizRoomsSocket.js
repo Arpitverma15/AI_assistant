@@ -3,16 +3,14 @@ import { Server } from "socket.io";
 import QuizRoom from "../models/QuizRoom.js";
 import User from "../models/User.js";
 import Activity from "../models/Activity.js";
+import { corsOptions } from "../config/cors.js";
 import { canAccess, toRoom } from "../controllers/quizRoomsController.js";
 
 const playerDisconnectTimeouts = new Map();
 
 export function attachQuizRoomsSocket(server) {
   const io = new Server(server, {
-    cors: {
-      origin: process.env.CLIENT_URL || true,
-      credentials: true,
-    },
+    cors: corsOptions,
   });
 
   io.use(async (socket, next) => {
@@ -20,7 +18,7 @@ export function attachQuizRoomsSocket(server) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error("Authentication required."));
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallbacksecretkey123");
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findById(decoded.id).select("_id");
       if (!user) return next(new Error("User no longer exists."));
 
@@ -92,6 +90,7 @@ export function attachQuizRoomsSocket(server) {
 
         const player = room.players.find((p) => String(p.userId) === socket.data.userId);
         if (!player) throw new Error("Join this room first.");
+        if (player.submittedAt) throw new Error("You have already submitted your answers.");
 
         const rawAnswers = Array.isArray(answers) ? answers.map((a) => parseInt(a, 10)) : [];
         const normalizedAnswers = room.questions.map((_, idx) => (Number.isInteger(rawAnswers[idx]) ? rawAnswers[idx] : -1));
@@ -136,7 +135,7 @@ export function attachQuizRoomsSocket(server) {
         requireHost(room, socket.data.userId);
 
         const player = room.players.find((p) => String(p.userId) === socket.data.userId);
-        if (player) {
+        if (player && !player.submittedAt) {
           const rawAnswers = Array.isArray(answers) ? answers.map((a) => parseInt(a, 10)) : [];
           const normalizedAnswers = room.questions.map((_, idx) => (Number.isInteger(rawAnswers[idx]) ? rawAnswers[idx] : -1));
 

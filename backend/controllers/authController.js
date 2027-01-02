@@ -2,10 +2,8 @@ import User from "../models/User.js";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-
 const generateToken = (userId) => {
-  return jwt.sign({ id: userId }, process.env.JWT_SECRET || "fallbacksecretkey123", {
+  return jwt.sign({ id: userId }, process.env.JWT_SECRET, {
     expiresIn: "7d",
   });
 };
@@ -66,54 +64,34 @@ export const login = async (req, res) => {
 
 export const googleLogin = async (req, res) => {
   try {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId) {
+      return res.status(503).json({ error: "Google authentication is not configured on the server." });
+    }
+
     const { credential } = req.body;
-    if (!credential) {
+    if (!credential || typeof credential !== "string") {
       return res.status(400).json({ error: "No Google credential provided." });
     }
 
-    let email, name, googleId, avatar;
-
-    // Verify token with google-auth-library if CLIENT_ID is present
-    if (process.env.GOOGLE_CLIENT_ID) {
-      try {
-        const ticket = await client.verifyIdToken({
-          idToken: credential,
-          audience: process.env.GOOGLE_CLIENT_ID,
-        });
-        const payload = ticket.getPayload();
-        email = payload.email;
-        name = payload.name;
-        googleId = payload.sub;
-        avatar = payload.picture;
-      } catch (err) {
-        console.error("Google verify token error, trying tokeninfo fallback:", err.message);
-        // Fallback to tokeninfo API
-        const resInfo = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
-        if (!resInfo.ok) {
-          return res.status(400).json({ error: "Failed to verify Google credential." });
-        }
-        const payload = await resInfo.json();
-        email = payload.email;
-        name = payload.name;
-        googleId = payload.sub;
-        avatar = payload.picture;
-      }
-    } else {
-      // Fallback to tokeninfo API if GOOGLE_CLIENT_ID is not yet configured (makes setup easier for user)
-      const resInfo = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
-      if (!resInfo.ok) {
-        return res.status(400).json({ error: "Failed to verify Google credential." });
-      }
-      const payload = await resInfo.json();
-      email = payload.email;
-      name = payload.name;
-      googleId = payload.sub;
-      avatar = payload.picture;
+    let payload;
+    try {
+      const client = new OAuth2Client(clientId);
+      const ticket = await client.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch (err) {
+      console.error("Google verify token error:", err.message);
+      return res.status(401).json({ error: "Invalid Google credential." });
     }
 
-    if (!email) {
-      return res.status(400).json({ error: "Google sign-in did not return email." });
+    if (!payload?.email || payload.email_verified !== true) {
+      return res.status(400).json({ error: "Google account email is not verified." });
     }
+
+    const { email, name, sub: googleId, picture: avatar } = payload;
 
     let user = await User.findOne({ email });
     if (!user) {

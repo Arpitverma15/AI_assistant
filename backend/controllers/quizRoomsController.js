@@ -89,7 +89,13 @@ export function toRoom(room, userId) {
       submitted: Boolean(p.submittedAt),
       submittedAt: p.submittedAt,
     }))
-    .sort((a, b) => b.score - a.score || new Date(a.submittedAt || 0) - new Date(b.submittedAt || 0));
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const aTime = a.submittedAt ? new Date(a.submittedAt).getTime() : Infinity;
+      const bTime = b.submittedAt ? new Date(b.submittedAt).getTime() : Infinity;
+      if (aTime === bTime) return 0;
+      return aTime - bTime;
+    });
 
   return {
     _id: room._id,

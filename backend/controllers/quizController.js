@@ -2,7 +2,6 @@ import Document from "../models/Document.js";
 import Folder from "../models/Folder.js";
 import Activity from "../models/Activity.js";
 import { callGroq, parseJsonResponse } from "../utils/groq.js";
-import { buildQuizPdf, sanitizeFilename } from "../utils/pdfExport.js";
 import { normalizeQuestions } from "./quizRoomsController.js";
 
 const ALLOWED_QUIZ_COUNTS = [5, 10, 15, 20];
@@ -233,33 +232,6 @@ export const submitQuizAttempt = async (req, res) => {
   } catch (error) {
     console.error("Submit quiz attempt error:", error);
     res.status(500).json({ error: "Failed to submit quiz attempt." });
-  }
-};
-
-// GET /api/documents/:id/quiz/export
-export const exportQuiz = async (req, res) => {
-  try {
-    const doc = await Document.findOne({ _id: req.params.id, userId: req.user.id }, "quiz name");
-    if (!doc) {
-      return res.status(404).json({ error: "Document not found" });
-    }
-
-    if (!doc.quiz.questions.length) {
-      return res.status(400).json({ error: "No quiz to export yet." });
-    }
-
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${sanitizeFilename(doc.name)}-quiz.pdf"`
-    );
-
-    const pdfDoc = buildQuizPdf(doc.name, doc.quiz.questions);
-    pdfDoc.pipe(res);
-    pdfDoc.end();
-  } catch (error) {
-    console.error("Export quiz error:", error);
-    res.status(500).json({ error: "Failed to export quiz." });
   }
 };
 

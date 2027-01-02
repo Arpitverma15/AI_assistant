@@ -1,7 +1,6 @@
 import Document from "../models/Document.js";
 import Activity from "../models/Activity.js";
 import { callGroq, parseJsonResponse } from "../utils/groq.js";
-import { buildFlashcardsPdf, sanitizeFilename } from "../utils/pdfExport.js";
 
 const FLASHCARDS_PER_GENERATION = 5;
 const FLASHCARDS_MAX = 30;
@@ -94,32 +93,5 @@ export const getFlashcards = async (req, res) => {
   } catch (error) {
     console.error("Get flashcards error:", error);
     res.status(500).json({ error: "Failed to load flashcards." });
-  }
-};
-
-// GET /api/documents/:id/flashcards/export -> downloadable PDF
-export const exportFlashcards = async (req, res) => {
-  try {
-    const doc = await Document.findOne({ _id: req.params.id, userId: req.user.id }, "flashcards name");
-    if (!doc) {
-      return res.status(404).json({ error: "Document not found" });
-    }
-
-    if (!doc.flashcards.length) {
-      return res.status(400).json({ error: "No flashcards to export yet." });
-    }
-
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${sanitizeFilename(doc.name)}-flashcards.pdf"`
-    );
-
-    const pdfDoc = buildFlashcardsPdf(doc.name, doc.flashcards);
-    pdfDoc.pipe(res);
-    pdfDoc.end();
-  } catch (error) {
-    console.error("Export flashcards error:", error);
-    res.status(500).json({ error: "Failed to export flashcards." });
   }
 };

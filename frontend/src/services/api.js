@@ -143,8 +143,6 @@ export const generateFlashcards = async (id) => {
   return apiFetch(`${BASE_URL}/documents/${id}/flashcards`, { method: "POST" });
 };
 
-export const exportFlashcardsUrl = (id) => `${BASE_URL}/documents/${id}/flashcards/export`;
-
 // ---- Quiz ----
 
 export const getQuiz = async (id) => {
@@ -166,8 +164,6 @@ export const submitQuizAttempt = async (id, answers) => {
     body: JSON.stringify({ answers }),
   });
 };
-
-export const exportQuizUrl = (id) => `${BASE_URL}/documents/${id}/quiz/export`;
 
 export const generateQuizFromFolders = async (folders = [], options = {}) => {
   return apiFetch(`${BASE_URL}/documents/quiz/generate-from-folders`, {

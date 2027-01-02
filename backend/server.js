@@ -1,28 +1,48 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import path from "path";
 import { fileURLToPath } from "url";
 import { connectDB } from "./config/db.js";
+import { corsOptions } from "./config/cors.js";
 import documentsRoutes from "./routes/documents.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import authRoutes from "./routes/auth.js";
 import quizRoomsRoutes from "./routes/quizRooms.js";
 import { auth } from "./middleware/auth.js";
+import { aiLimiter } from "./middleware/rateLimit.js";
 import { attachQuizRoomsSocket } from "./socket/quizRoomsSocket.js";
 import { askStatelessQuestion } from "./controllers/chatController.js";
 
 dotenv.config();
 
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET is not defined in environment variables. Exiting...");
+  process.exit(1);
+}
+
+if (process.env.NODE_ENV === "production" && !process.env.CLIENT_URL) {
+  console.warn("Warning: CLIENT_URL is not set. Cross-origin browser requests will be blocked by CORS.");
+}
+
 const app = express();
 const PORT = process.env.PORT || 8000;
 
-app.use(cors());
+app.set("trust proxy", 1);
+app.use(
+  helmet({
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: false,
+  })
+);
+app.use(cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 
 app.use("/api/auth", authRoutes);
-app.post("/api/chat", auth, askStatelessQuestion);
+app.post("/api/chat", auth, aiLimiter, askStatelessQuestion);
 app.use("/api/documents", auth, documentsRoutes);
 app.use("/api/dashboard", auth, dashboardRoutes);
 app.use("/api/quiz-rooms", auth, quizRoomsRoutes);
@@ -53,6 +73,29 @@ app.get("/api/health", (req, res) => {
     status: "ok",
     db: dbState[mongoose.connection.readyState] || "unknown",
   });
+});
+
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  if (err?.status === 403 && err.message === "Origin not allowed by CORS.") {
+    return res.status(403).json({ error: err.message });
+  }
+  if (err?.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: "File size must be under 20MB." });
+  }
+  if (err?.message === "Only PDF files are allowed") {
+    return res.status(400).json({ error: err.message });
+  }
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON payload." });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body is too large." });
+  }
+
+  console.error("Unhandled server error:", err);
+  return res.status(500).json({ error: "Internal server error." });
 });
 
 connectDB().then(() => {

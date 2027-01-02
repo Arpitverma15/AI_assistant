@@ -13,6 +13,14 @@ export const uploadDocument = async (req, res) => {
       return res.status(400).json({ error: "No PDF file provided" });
     }
 
+    const isPdf =
+      pdfFile.buffer &&
+      pdfFile.buffer.length >= 5 &&
+      pdfFile.buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+    if (!isPdf) {
+      return res.status(400).json({ error: "Invalid PDF file. Please upload a real PDF document." });
+    }
+
     const name = (req.body.name && req.body.name.trim()) || pdfFile.originalname.replace(/\.pdf$/i, "");
     const folderPath = (req.body.folderPath && req.body.folderPath.trim()) || "/";
 

@@ -52,7 +52,6 @@
 
 - 🔄 **3D Flip Interaction**: Interactive flashcards built with smooth CSS 3D transforms for optimal active recall retention.
 - 🎯 **Non-Redundant Generation**: AI inspects previously generated cards to append brand new, unique questions every batch.
-- 📥 **Export to Print-Ready PDF**: Download beautifully structured PDF flashcard decks powered by PDFKit for offline revision.
 
 </details>
 
@@ -118,10 +117,10 @@
 | 🚀 **Framework** | Express 4.19 | REST API routing and middleware |
 | ⚡ **WebSocket Server** | Socket.io 4.8 | Real-time multiplayer room state |
 | 💾 **Database** | MongoDB Atlas + Mongoose 8.5 | Cloud NoSQL persistence with schemas |
-| 📄 **Text Processing**| `pdf-parse` | In-memory raw text extraction |
-| 🖨️ **PDF Generation** | `pdfkit` | Vector-rendered downloadable study sheets |
+| 📄 **Text Processing**| `pdf-parse` | In-memory raw text extraction (with `%PDF-` magic-byte check) |
 | 🤖 **AI Engine** | Groq Cloud API | High-throughput LPU model inference |
-| 🔐 **Authentication** | JWT + Google OAuth 2.0 | Encrypted passwords (`bcryptjs`) & token verification |
+| 🔐 **Authentication** | JWT + Google OAuth 2.0 | Encrypted passwords (`bcryptjs`), strict ID token verification |
+| 🛡️ **Hardening** | `helmet` + `express-rate-limit` | Security headers, CORS allowlist, auth & AI rate limits |
 
 ---
 
@@ -176,13 +175,13 @@ RankUp-LearningAssistant/
 │       └── 📄 index.css             # Tailwind v4 styles & keyframe physics animations
 │
 ├── 📂 backend/                       # Server-side Node.js Application
-│   ├── 📂 config/                   # MongoDB Mongoose connection
+│   ├── 📂 config/                   # MongoDB Mongoose connection & CORS allowlist
 │   ├── 📂 controllers/              # Auth, Documents, Chat, Flashcards, Quiz, Rooms
-│   ├── 📂 middleware/               # JWT token authentication & Multer memory upload
+│   ├── 📂 middleware/               # JWT auth, rate limiting & Multer memory upload
 │   ├── 📂 models/                   # User, Document, Folder, QuizRoom, Activity schemas
 │   ├── 📂 routes/                   # Express route dispatchers
 │   ├── 📂 socket/                   # Socket.io multiplayer room handlers & disconnect timeouts
-│   └── 📂 utils/                    # Groq API client & PDFKit vector exporter
+│   └── 📂 utils/                    # Groq API client & PDF text extraction helper
 │
 ├── 📄 package.json                   # Root orchestrator (concurrently)
 └── 📄 README.md                      # Documentation
@@ -231,7 +230,8 @@ npm run dev
 ```
 
 > 🌐 **Frontend Dev Server**: [http://localhost:5173](http://localhost:5173)  
-> ⚡ **Backend API Server**: [http://localhost:8000](http://localhost:8000)
+> ⚡ **Backend API Server**: [http://localhost:8000](http://localhost:8000)  
+> ⚠️ **Required in production:** `JWT_SECRET` (server exits on startup if missing), `GOOGLE_CLIENT_ID` (for Google Sign-In verification), and `CLIENT_URL` (comma-separated frontend origin(s) allowed by CORS, e.g. your Vercel URL).
 
 ---
 
@@ -264,7 +264,6 @@ npm run dev
 | `POST` | `/api/documents/:id/chat` | Contextual Q&A within uploaded document |
 | `GET` | `/api/documents/:id/summary` | Generate / retrieve Quick & Detailed AI summaries |
 | `POST` | `/api/documents/:id/flashcards` | Generate 5 new unique flashcards |
-| `GET` | `/api/documents/:id/flashcards/export` | Download flashcard deck as formatted PDF |
 | `POST` | `/api/documents/:id/quiz/generate` | Auto-generate multiple-choice quiz |
 | `POST` | `/api/documents/:id/quiz/attempt` | Grade submitted answers and log score |
 | `POST` | `/api/documents/quiz/generate-from-folders`| Cross-synthesize quiz from multiple documents |
@@ -277,15 +276,17 @@ npm run dev
 | `quiz:start`| Host ➔ Server | `{ code }` | Start countdown and activate quiz battle |
 | `quiz:submit`| Client ➔ Server | `{ code, answers }` | Submit player answers and calculate score |
 | `quiz:finish`| Host ➔ Server | `{ code }` | Force-finish room and reveal final leaderboard |
-| `room:update`| Server ➔ Room | `{ room }` | Broadcast real-time room and leaderboard state |
+| `quiz:room`| Server ➔ Room | `{ room }` | Broadcast real-time room and leaderboard state |
 
 ---
 
 ## 🔒 Security & Performance Highlights
 
-- 🛡️ **Zero Base64 Database Bloat**: By extracting plain text at upload time using `pdf-parse`, document storage in MongoDB Atlas was reduced by **>95%**, completely preventing `BSONObjectTooLarge` limits.
-- ⚡ **Instant AI Inference**: Groq's Tensor Streaming architecture yields sub-second generation times for complex 20-question multi-document quizzes.
-- 🔑 **Stateless & Scalable Sessions**: Authenticated via standard `Bearer <JWT>` tokens with BCrypt password hashing (10 salt rounds).
+- 🛡️ **Zero Base64 Database Bloat**: By extracting plain text at upload time using `pdf-parse` (validated with `%PDF-` magic-byte checks), document storage in MongoDB Atlas stays lightweight and avoids `BSONObjectTooLarge` limits.
+- ⚡ **Instant AI Inference**: Groq's Tensor Streaming architecture yields fast generation times for multi-document quizzes.
+- 🔑 **Strict Auth & Session Security**: Fail-fast `JWT_SECRET` startup check (no hardcoded fallback), `bcryptjs` password hashing (10 salt rounds), and strict Google OAuth `verifyIdToken` + `email_verified` validation (no unverified `tokeninfo` fallback).
+- 🧱 **API Hardening & Abuse Protection**: `helmet` security headers, strict `CLIENT_URL` CORS allowlist for both Express and Socket.IO, `express-rate-limit` on auth (20 req / 15 min) and AI endpoints (30 req / 15 min), and bounded chat `history` (last 20 messages, 2,000 chars each, role-whitelisted to `user`/`assistant`).
+- 🎮 **Single-Submission Quiz Lock**: Multiplayer players cannot resubmit or overwrite answers once submitted.
 - ⏱️ **Auto-Finish Room Timeouts**: Server timers auto-close abandoned games to prevent stale Socket.io connections.
 
 ---

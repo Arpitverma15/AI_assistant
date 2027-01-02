@@ -276,7 +276,7 @@ npm run dev
 | `quiz:start`| Host ➔ Server | `{ code }` | Start countdown and activate quiz battle |
 | `quiz:submit`| Client ➔ Server | `{ code, answers }` | Submit player answers and calculate score |
 | `quiz:finish`| Host ➔ Server | `{ code }` | Force-finish room and reveal final leaderboard |
-| `room:update`| Server ➔ Room | `{ room }` | Broadcast real-time room and leaderboard state |
+| `quiz:room`| Server ➔ Room | `{ room }` | Broadcast real-time room and leaderboard state |
 
 ---
 

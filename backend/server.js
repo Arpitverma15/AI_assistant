@@ -76,10 +76,26 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
   if (err?.status === 403 && err.message === "Origin not allowed by CORS.") {
     return res.status(403).json({ error: err.message });
   }
-  return next(err);
+  if (err?.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: "File size must be under 20MB." });
+  }
+  if (err?.message === "Only PDF files are allowed") {
+    return res.status(400).json({ error: err.message });
+  }
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON payload." });
+  }
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ error: "Request body is too large." });
+  }
+
+  console.error("Unhandled server error:", err);
+  return res.status(500).json({ error: "Internal server error." });
 });
 
 connectDB().then(() => {

@@ -15,6 +15,7 @@ export default function ChatTab({ doc, setDoc }) {
   }, [doc._id]);
 
   useEffect(() => {
+    if (messages.length === 0 && !loading) return;
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 

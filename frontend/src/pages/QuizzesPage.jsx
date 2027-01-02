@@ -158,22 +158,40 @@ export default function QuizzesPage() {
 
     const socket = getQuizSocket();
     setSocketConnected(socket.connected);
+    let active = true;
+    let needsRejoin = false;
 
     const handleRoomUpdate = ({ room: nextRoom }) => {
+      if (!active) return;
       setRoom(nextRoom);
       syncRoomAnswers(nextRoom);
       if (nextRoom.status === "finished") setConcealGeneratedQuiz(false);
     };
-    const handleSocketError = (err) => setRoomError(err.message || "Multiplayer connection failed.");
+    const handleSocketError = (err) => active && setRoomError(err.message || "Multiplayer connection failed.");
     const handleRoomClosed = ({ reason } = {}) => {
+      if (!active) return;
       const message = reason || "The multiplayer room has been closed.";
       setRoom(null);
       setRoomAnswers([]);
       setConcealGeneratedQuiz(false);
       navigate("/", { replace: true, state: { roomClosedMessage: message } });
     };
-    const handleConnect = () => setSocketConnected(true);
-    const handleDisconnect = () => setSocketConnected(false);
+    const joinRoom = () =>
+      joinQuizSocketRoom(room.code)
+        .then(({ room: nextRoom }) => handleRoomUpdate({ room: nextRoom }))
+        .catch((err) => active && setRoomError(err.message));
+    const handleConnect = () => {
+      if (!active) return;
+      setSocketConnected(true);
+      if (needsRejoin) {
+        needsRejoin = false;
+        joinRoom();
+      }
+    };
+    const handleDisconnect = () => {
+      needsRejoin = true;
+      if (active) setSocketConnected(false);
+    };
 
     socket.on("quiz:room", handleRoomUpdate);
     socket.on("quiz:closed", handleRoomClosed);
@@ -181,11 +199,10 @@ export default function QuizzesPage() {
     socket.on("connect", handleConnect);
     socket.on("disconnect", handleDisconnect);
 
-    joinQuizSocketRoom(room.code)
-      .then(({ room: nextRoom }) => handleRoomUpdate({ room: nextRoom }))
-      .catch((err) => setRoomError(err.message));
+    joinRoom();
 
     return () => {
+      active = false;
       socket.off("quiz:room", handleRoomUpdate);
       socket.off("quiz:closed", handleRoomClosed);
       socket.off("connect_error", handleSocketError);
@@ -469,7 +486,7 @@ export default function QuizzesPage() {
           )}
         </div>
 
-        {quiz && (
+        {quiz && !concealGeneratedQuiz && (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm">
             {/* 1. Results View */}
             {singlePlayerResult && (
@@ -551,7 +568,7 @@ export default function QuizzesPage() {
                         })}
                       </div>
                       {r.selected === -1 && (
-                        <p className="text-xs text-slate-505 mt-2">You skipped this question.</p>
+                        <p className="text-xs text-slate-500 mt-2">You skipped this question.</p>
                       )}
                     </div>
                   ))}
@@ -610,7 +627,7 @@ export default function QuizzesPage() {
                     <button
                       onClick={() => setSinglePlayerCurrent((c) => Math.max(0, c - 1))}
                       disabled={singlePlayerCurrent === 0}
-                      className="text-sm font-medium text-slate-455 hover:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      className="text-sm font-medium text-slate-400 hover:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     >
                       Previous
                     </button>
@@ -829,7 +846,7 @@ function RoomPanel({
                 </div>
               </div>
               <div className="flex items-center justify-between mt-5">
-                <button onClick={() => setCurrent((c) => Math.max(0, c - 1))} disabled={current === 0} className="text-sm font-medium text-slate-455 disabled:opacity-30 cursor-pointer">
+                <button onClick={() => setCurrent((c) => Math.max(0, c - 1))} disabled={current === 0} className="text-sm font-medium text-slate-400 disabled:opacity-30 cursor-pointer">
                   Previous
                 </button>
                 {current === room.questions.length - 1 ? (
